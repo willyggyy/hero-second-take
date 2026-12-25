@@ -1,0 +1,130 @@
+[
+ {
+  "id": "std",
+  "name": "標準防抖",
+  "text": "快門快一級、位元率提高、銳度與降噪重新調過。一般都用這個。",
+  "check": {
+   "anti-blur switch": "0x01",
+   "anti-blur switch in use": "0x01",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x42340000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x0011000c",
+   "sharpness, Protune table 0, ISO 100": "0x00090006",
+   "smoothing, standard table 0, ISO 1600": "0x00400040"
+  }
+ },
+ {
+  "id": "clean",
+  "name": "乾淨畫面",
+  "text": "同標準，但感光度最高只到 ISO 1600。暗處雜訊少，畫面會比較暗。",
+  "check": {
+   "anti-blur switch": "0x01",
+   "anti-blur switch in use": "0x01",
+   "gain limit": "0x0018",
+   "gain limit in use": "0x0018",
+   "1080p60 bitrate": "0x42340000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x0011000c",
+   "sharpness, Protune table 0, ISO 100": "0x00090006",
+   "smoothing, standard table 0, ISO 1600": "0x00400040"
+  }
+ },
+ {
+  "id": "crisp",
+  "name": "Protune 直出",
+  "text": "同標準，Protune 影片的銳利度調高，不後製也好看。",
+  "check": {
+   "anti-blur switch": "0x01",
+   "anti-blur switch in use": "0x01",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x42340000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x0011000c",
+   "sharpness, Protune table 0, ISO 100": "0x0011000c",
+   "smoothing, standard table 0, ISO 1600": "0x00400040"
+  }
+ },
+ {
+  "id": "max",
+  "name": "極限位元率",
+  "text": "實驗：Protune 提高到 50–60 Mb/s。要用高速記憶卡，錄影中斷就換回標準。",
+  "check": {
+   "anti-blur switch": "0x01",
+   "anti-blur switch in use": "0x01",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x42340000",
+   "1080p60 Protune bitrate": "0x42700000",
+   "sharpness, standard table 1, ISO 800": "0x0011000c",
+   "sharpness, Protune table 0, ISO 100": "0x00090006",
+   "smoothing, standard table 0, ISO 1600": "0x00400040"
+  }
+ },
+ {
+  "id": "night2",
+  "name": "夜景照片 2 秒",
+  "text": "拍照固定曝光 2 秒、ISO 400，相機一定要放穩。錄影同標準。",
+  "check": {
+   "anti-blur switch": "0x01",
+   "anti-blur switch in use": "0x01",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x42340000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x0011000c",
+   "sharpness, Protune table 0, ISO 100": "0x00090006",
+   "smoothing, standard table 0, ISO 1600": "0x00400040"
+  }
+ },
+ {
+  "id": "night8",
+  "name": "夜景照片 8 秒",
+  "text": "拍照固定曝光 8 秒、ISO 200，適合星空和車流。錄影同標準。",
+  "check": {
+   "anti-blur switch": "0x01",
+   "anti-blur switch in use": "0x01",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x42340000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x0011000c",
+   "sharpness, Protune table 0, ISO 100": "0x00090006",
+   "smoothing, standard table 0, ISO 1600": "0x00400040"
+  }
+ },
+ {
+  "id": "wide",
+  "name": "SuperView 試驗",
+  "text": "實驗：打開韌體裡沒公開的廣角變形測試，畫面可能不如預期。",
+  "check": {
+   "anti-blur switch": "0x01",
+   "anti-blur switch in use": "0x01",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x42340000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x0011000c",
+   "sharpness, Protune table 0, ISO 100": "0x00090006",
+   "smoothing, standard table 0, ISO 1600": "0x00400040"
+  }
+ },
+ {
+  "id": "compare",
+  "name": "對照錄影",
+  "text": "開機兩次，各錄一段同樣的畫面：第一次是原廠畫質，關機再開就是標準防抖。",
+  "check": {
+   "anti-blur switch": "0x00",
+   "anti-blur switch in use": "0x00",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x41f00000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x00060006",
+   "sharpness, Protune table 0, ISO 100": "0x00000000",
+   "smoothing, standard table 0, ISO 1600": "0x00d10057"
+  }
+ }
+]

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="record"
+        android:icon="@mipmap/record"
+        android:shortcutShortLabel="@string/record">
+        <intent
+            android:action="tw.hero3.remote.RECORD"
+            android:targetClass="tw.hero3.remote.MainActivity"
+            android:targetPackage="tw.hero3.remote" />
+    </shortcut>
+</shortcuts>

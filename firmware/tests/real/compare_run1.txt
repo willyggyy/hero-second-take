@@ -1,0 +1,4 @@
+H3B-Renew comparison
+The current video settings are res:960P, fps:48, fov:wide
+The protune status is OFF.
+Thu Jan 31 05:58:12 2013

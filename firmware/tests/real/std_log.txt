@@ -1,0 +1,30 @@
+H3B-Renew log
+          prkapp: jenkins@goproelgfwbld Tue Jul  2 18:49:12 PDT 2013
+                  142309 cs_Chicony_A7SDK520_HD3_Todos_20120328
+           prkv4: kfchen@figaro Thu Mar 3 18:09:32 CST 2011
+                                   
+           prusb: pwchen@ambtwubu1 Fri Oct 12 15:24:26 CST 2012
+                                   
+         bondopt: samurai@magpie Sat Jul 24 16:10:12 CST 2010
+                                   
+      middleware: pwchen@ambtwubu1 Mon May 27 14:27:26 CST 2013
+                                   
+anti-blur switch
+0x01
+anti-blur switch in use
+0x01
+gain limit
+0x0024
+gain limit in use
+0x0024
+1080p60 bitrate
+0x42340000
+1080p60 Protune bitrate
+0x42340000
+sharpness, standard table 1, ISO 800
+0x000a0007
+sharpness, Protune table 0, ISO 100
+0x00090006
+noise, standard table 0, ISO 800
+0x000e0007
+profile std

@@ -1,0 +1,23 @@
+# H3B-Renew 1.0 for GoPro HERO3 Black, firmware HD3.03.03.00 only
+# profile crisp
+# Delete this file or take the card out: the camera is back to normal.
+d:\h3b\bitrate.ash
+d:\h3b\antiblur.ash
+d:\h3b\sharpa.ash
+d:\h3b\detail1.ash
+d:\h3b\detail2.ash
+sleep 1
+d:\h3b\log.ash
+echo profile crisp >> d:\h3b\log.txt
+t app led red_front on 200
+t app led red_back on 200
+t app led red_front on 200
+t app led red_back on 200
+t app led red_front on 200
+t app led red_back on 200
+t app led red_front on 200
+t app led red_back on 200
+t app led red_front on 200
+t app led red_back on 200
+t app led red_front on 200
+t app led red_back on 200

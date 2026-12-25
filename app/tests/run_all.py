@@ -1,0 +1,38 @@
+"""runs the parts side by side: python app/tests/run_all.py"""
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+HERE = os.path.dirname(os.path.abspath(__file__))
+PARTS = [
+    ("test_app.py", "Card.test_timer"),
+    ("test_app.py", "Card.test_asleep"),
+    ("test_app.py", "Card.test_profiles"),
+    ("test_app.py", "Card.test_commands"),
+    ("test_app.py", "Card.test_album"),
+    ("test_app.py", "Card.test_diary"),
+    ("test_app.py", "Settings"),
+    ("test_app.py", "Live"),
+    ("test_phone.py", "Phone.test_joining"),
+    ("test_phone.py", "Phone.test_wrong_address"),
+    ("test_phone.py", "Phone.test_talking"),
+    ("test_phone.py", "Phone.test_saving"),
+    ("test_phone.py", "Phone.test_diary"),
+    ("test_phone.py", "Phone.test_door"),
+    ("test_phone.py", "Package"),
+]
+
+
+def part(x):
+    r = subprocess.run([sys.executable, os.path.join(HERE, x[0]), x[1]], capture_output=True)
+    return x[1], r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace").strip().splitlines()
+
+
+if __name__ == "__main__":
+    os.environ["PYTHONIOENCODING"] = "utf-8"
+    bad = 0
+    with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) - 2)) as pool:
+        for name, code, out in pool.map(part, PARTS):
+            bad += code != 0
+            print("%-34s %s" % (name, " ".join(out[-3:]).strip("- ") if code == 0 else "\n" + "\n".join(out[-40:])), flush=True)
+    sys.exit(bad)

@@ -1,0 +1,28 @@
+# GoPro 的韌體，以及用它產生的刷機檔。著作權是 GoPro 的，不放進來；取得方法見 README 第 4 步
+/firmware-stock/
+/flash/
+UPDATE.zip
+*-firmware.bin
+WF3.03-app.bin
+
+# App 的簽章金鑰。外流的話，別人就能做出手機會當成更新來安裝的假 App
+*.jks
+*.keystore
+*.p12
+
+# 自己拍的影片和照片
+*.MP4
+*.mp4
+*.LRV
+*.THM
+/DCIM/
+
+# 工具留下的東西
+__pycache__/
+*.pyc
+.claude/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

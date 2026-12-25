@@ -1,0 +1,8 @@
+{
+"info version":"1.1",
+"firmware version":"HD3.03.03.00",
+"wifi version":"0.0.0.0",
+"wifi bootloader version":"0.0.0",
+"wifi mac":"000000000000",
+"camera type":"Hero3-Black Edition",
+}

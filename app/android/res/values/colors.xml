@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the same as in app/index.html -->
+    <color name="shell">#dbe1e2</color>
+    <color name="panel">#f4f7f7</color>
+    <color name="ink">#1a2022</color>
+    <color name="lcd">#c8d1c4</color>
+</resources>
