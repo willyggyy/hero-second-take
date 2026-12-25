@@ -144,5 +144,6 @@ python pc\gopro.py steady GOPR0001.MP4
 | `screen/` | `python screen\tests\test_decoder.py` | ffmpeg、Arduino IDE 的 ESP32 開發板套件 |
 
 - Python 套件：`python -m pip install aiohttp opencv-python numpy scipy numba`
+- `pc/` 的測試很吃效能，電腦太忙時可能因為等太久而失敗。單獨重跑沒過的那一項就知道，例如 `python pc\tests\test_bridge.py Alone.test_cancel`。
 - 改了 `app/index.html`，要重跑 `python app\android\build_app.py` 和 `python firmware\build.py`，`HERO3.apk` 和 `sdcard/` 才會跟著更新。
 - 自己做的 `HERO3.apk` 簽章和這裡的不同，手機要先移除原本的 App 才裝得上。
