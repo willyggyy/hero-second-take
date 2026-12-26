@@ -37,7 +37,7 @@ interface Phone {
     /** ways into the networks the phone is in already and that could be the camera's */
     List<Camera.Road> around();
 
-    /** name null: any network whose name starts with GOPRO, the person picks it */
+    /** name null: any network whose name starts with GoPro, in small or capital letters; the person picks it */
     void join(String name, String mac, String password, Joined ear);
 
     void drop();

@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-VERSION, CODE = "1.0", 1
+VERSION, CODE = "1.2", 3
 LEAST, TARGET = 26, 34
 
 

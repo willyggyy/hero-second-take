@@ -31,6 +31,8 @@ TOOL = ROOT / "pc" / "gopro.py"
 CARD = ROOT / "sdcard"
 HOME = Path.home() / "Videos" / "HERO3"
 START = "/gp/gpExec?p=../../../../bin/sh&a=%22/tmp/fuse_d/app/start.sh%22&c=run"
+LINKS = "/gp/gpExec?p=../../../../bin/ln&a=%22-s%20.%20/tmp/live/x;ln%20-s%20.%20/tmp/live/y%22&c=run"      # the same as in app/index.html
+HELPER = re.compile(r"use=\w+|job=[\d,]*|look=[\w.,-]+|put=[\w.=-]+|view=\d(?:,keep)?")      # questions for the program on the card, app/api.sh
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {}
 TAGS = {"steady": "steady", "lapse": "lapse", "night": "night", "straight": "linear", "join": "joined"}
 OPTIONS = {
@@ -174,8 +176,7 @@ class Bridge:
     async def fetch(self, url, seconds=8):
         limit = aiohttp.ClientTimeout(total=seconds, sock_connect=2.5)
         async with self.http.get(URL(url, encoded=True), timeout=limit) as r:
-            if r.status != 200:
-                raise aiohttp.ClientError("HTTP %d" % r.status)
+            r.raise_for_status()
             return await r.read()
 
     async def hello(self):
@@ -183,21 +184,32 @@ class Bridge:
         self.helper = self.password = None
         try:
             await self.fetch(self.wifi + "/bacpac/sd", 4)
-            await self.fetch(self.site + START, 15)
-            got = json.loads(await self.fetch(self.site + "/gp/hd2medialist?h3b", 10))
+            for again in (1, 1, 0):                                  # with the first live picture the camera starts its web server anew
+                try:
+                    await self.fetch(self.site + START, 15)
+                    got = json.loads(await self.fetch(self.site + "/gp/hd2medialist?h3b", 10))
+                    break
+                except (aiohttp.ClientError, OSError) as e:
+                    if not again or getattr(e, "status", 0) == 404:
+                        raise
+                    await asyncio.sleep(1)
             if got.get("h3b"):
                 self.helper = got["key"]
-                out.update({k: got[k] for k in ("use", "job", "now")})
+                out.update({k: got[k] for k in ("use", "job", "now", "look", "live", "base", "view", "tries") if k in got}, boot=got["key"])      # boot: another one after each start of the camera
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError):
             pass                                                     # no camera, or a card without the app: the page finds out itself
         return out
 
     async def ask(self, what):
+        if HELPER.fullmatch(what):
+            if not self.helper:
+                raise Refused("記憶卡裡沒有 App 的檔案")
+            url = "%s/gp/hd2medialist?h3b=%s&%s" % (self.site, self.helper, what)
+            if what.startswith("put="):                              # parts of a colour look, a few at a time
+                return await self.fetch(url)
+            async with self.radio:
+                return await self.fetch(url, 28 if what.startswith("look=") else 12)
         async with self.radio:
-            if re.fullmatch(r"(use=\w+|job=[\d,]*)", what):
-                if not self.helper:
-                    raise Refused("記憶卡裡沒有 App 的檔案")
-                return await self.fetch("%s/gp/hd2medialist?h3b=%s&%s" % (self.site, self.helper, what))
             m = re.fullmatch(r"(camera|bacpac)/(\w\w)(?:=([\w%./-]*))?", what)
             if not m:
                 raise Refused("request")
@@ -220,13 +232,17 @@ class Bridge:
             return web.Response(body=await self.ask(m[2]), headers={"Cache-Control": "no-store"})
         except Refused as e:
             return web.Response(status=400, text=str(e))
-        except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
-            return web.Response(status=504)
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:      # the helper's own refusals mean something to the page
+            return web.Response(status=getattr(e, "status", 504) if HELPER.fullmatch(m[2]) else 504)
+
+    async def command(self, q):
+        """the page starts the card's helper with it, which is not needed here, and makes the links for the live picture, which are"""
+        return await (self.forward(q) if q.rel_url.raw_path_qs == LINKS else self.ping(q))
 
     async def forward(self, q):
         """pictures, clips and the live view go straight through"""
         ask = {k: q.headers[k] for k in ("Range", "If-Range") if k in q.headers}
-        limit, out = aiohttp.ClientTimeout(total=None, sock_connect=3, sock_read=30), None
+        limit, out = aiohttp.ClientTimeout(total=None, sock_connect=3, sock_read=130 if q.path == "/gp/gpMediaList" else 30), None      # the list program may take that long
         try:
             async with self.http.request(q.method, URL(self.site + q.rel_url.raw_path_qs, encoded=True), headers=ask, timeout=limit) as r:
                 out = web.StreamResponse(status=r.status, headers={k: r.headers[k] for k in ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified") if k in r.headers})
@@ -237,6 +253,8 @@ class Bridge:
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
             if out is None:
                 return web.Response(status=504)
+            if q.transport:
+                q.transport.close()                                  # or the page would wait for the rest
         return out
 
     # ---- files and work on this computer
@@ -453,7 +471,7 @@ class Bridge:
         add("/", self.page)
         add("/icon.png", self.icon)
         add("/pc/ping", self.ping)
-        add("/gp/gpExec", self.ping)
+        add("/gp/gpExec", self.command)
         add("/gp/hd2medialist", self.helper_or_camera)
         for path in ("/gp/{rest:.*}", "/videos/{rest:.*}", "/live/{rest:.*}"):
             add(path, self.forward)

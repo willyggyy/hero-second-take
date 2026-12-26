@@ -17,10 +17,100 @@ def _atoi(c):
     m = re.match(r'\s*[-+]?\d+', c.cstr(c.r[0])); return int(m.group()) if m else 0
 THUMB = {0xC0209A08: _memcmp, 0xC0208DAE: _atoi}
 
+FAST = {}
+def fast(w):
+    """The same as CPU.step does with this word, with everything that can be known beforehand worked out once.  None: step does it itself"""
+    c = w >> 28; k = w >> 25 & 7; rn, rd, rm = w >> 16 & 15, w >> 12 & 15, w & 15; do = None
+    if c == 15: return None
+    if k == 5:
+        o = w & 0xFFFFFF; o = 8 + 4 * (o - (1 << 24) if o & 0x800000 else o)
+        if w >> 24 & 1:
+            def do(s, r, pc): r[14] = pc + 4; r[15] = (pc + o) & M
+        else:
+            def do(s, r, pc): r[15] = (pc + o) & M
+    elif k == 1 or k == 0 and not w & 0x10:                     # data processing with a constant, or a register shifted by a constant
+        op, S = w >> 21 & 15, w >> 20 & 1
+        if op in (8, 9, 10, 11) and not S or rd == 15 or k == 0 and rm == 15: return None
+        turn = (w >> 8 & 15) * 2; const = ror(w & 0xFF, turn); plain = k == 0 and not w & 0xFF0; sh = w >> 7 & 31; lsl, lsr = k == 0 and sh and not w & 0x60, k == 0 and sh and w & 0x60 == 0x20
+        if S or not (k == 1 or plain or lsl or lsr) or op in (5, 6, 7):
+            if op not in (10, 11, 2, 4, 8, 13, 0, 12, 14, 3): return None
+            def do(s, r, pc):
+                if k == 1: b = const; C = b >> 31 if turn else s.c
+                elif plain: b = r[rm]; C = s.c
+                else: b, C = s.shift(w)
+                a = pc + 8 if rn == 15 else r[rn]; V = s.v
+                if op == 10 or op == 2: b ^= M; u = a + b + 1; v = u & M; C = u >> 32; V = ~(a ^ b) & (a ^ v) & 0x80000000 and 1
+                elif op == 11 or op == 4: u = a + b; v = u & M; C = u >> 32; V = ~(a ^ b) & (a ^ v) & 0x80000000 and 1
+                elif op == 3: x = a ^ M; u = b + x + 1; v = u & M; C = u >> 32; V = ~(b ^ x) & (b ^ v) & 0x80000000 and 1
+                elif op == 8 or op == 0: v = a & b
+                elif op == 13: v = b
+                elif op == 12: v = a | b
+                else: v = a & ~b & M
+                if S: s.n = v >> 31; s.z = int(v == 0); s.c = C; s.v = V
+                if op < 8 or op > 11: r[rd] = v
+                r[15] = pc + 4
+        else:
+            get = (lambda r: const) if k == 1 else (lambda r: r[rm]) if plain else (lambda r: r[rm] << sh & M) if lsl else (lambda r: r[rm] >> sh)
+            if op == 13:
+                if k == 1:
+                    def do(s, r, pc): r[rd] = const; r[15] = pc + 4
+                elif plain:
+                    def do(s, r, pc): r[rd] = r[rm]; r[15] = pc + 4
+                else:
+                    def do(s, r, pc): r[rd] = get(r); r[15] = pc + 4
+            elif rn == 15: return None
+            elif op == 4:
+                def do(s, r, pc): r[rd] = (r[rn] + get(r)) & M; r[15] = pc + 4
+            elif op == 2:
+                def do(s, r, pc): r[rd] = (r[rn] - get(r)) & M; r[15] = pc + 4
+            elif op == 3:
+                def do(s, r, pc): r[rd] = (get(r) - r[rn]) & M; r[15] = pc + 4
+            elif op == 0:
+                def do(s, r, pc): r[rd] = r[rn] & get(r); r[15] = pc + 4
+            elif op == 12:
+                def do(s, r, pc): r[rd] = r[rn] | get(r); r[15] = pc + 4
+            elif op == 14:
+                def do(s, r, pc): r[rd] = r[rn] & ~get(r) & M; r[15] = pc + 4
+            elif op == 1:
+                def do(s, r, pc): r[rd] = r[rn] ^ get(r); r[15] = pc + 4
+            else: return None
+    elif k == 2:                                                # ldr / str with a constant
+        off = w & 0xFFF if w >> 23 & 1 else -(w & 0xFFF); pre, load, byte = w >> 24 & 1, w >> 20 & 1, w >> 22 & 1; keep = not pre or w >> 21 & 1
+        if rd == 15 or rn == 15 and keep: return None
+        def do(s, r, pc):
+            b = pc + 8 if rn == 15 else r[rn]; e = (b + off) & M; a = e if pre else b
+            if load: v = s.rb(a) if byte else s.rw(a)
+            elif byte: s.wb(a, r[rd])
+            else: s.ww(a, r[rd])
+            if keep: r[rn] = e
+            if load: r[rd] = v
+            r[15] = pc + 4
+    elif k == 4:                                                # ldm / stm
+        lst = [i for i in range(16) if w >> i & 1]; n = len(lst) * 4; load, up, pre, keep = w >> 20 & 1, w >> 23 & 1, w >> 24 & 1, w >> 21 & 1
+        first = (0 if up else -n) + (4 if pre == up else 0); step = n if up else -n
+        def do(s, r, pc):
+            b = r[rn]; a = b + first
+            if load:
+                vals = [s.rw(a + 4 * i) for i in range(len(lst))]
+                if keep: r[rn] = (b + step) & M
+                r[15] = pc + 4
+                for i, v in zip(lst, vals): r[i] = v
+                if r[15] & 1: raise Undefined("thumb return %08X from %08X" % (r[15], pc))
+            else:
+                for i in lst: s.ww(a, b if i == rn else pc + 8 if i == 15 else r[i]); a += 4
+                if keep: r[rn] = (b + step) & M
+                r[15] = pc + 4
+    if do is None or c == 14: return do
+    test = {0: lambda s: s.z, 1: lambda s: not s.z, 2: lambda s: s.c, 3: lambda s: not s.c}.get(c) or (lambda s: s.cond(c))
+    def maybe(s, r, pc):
+        if test(s): do(s, r, pc)
+        else: r[15] = pc + 4
+    return maybe
+
 class CPU:
     PG = 12
     def __init__(self, image, base=BASE, strict_low=0xC0000000):
-        self.pages = {}; self.img = image; self.base = base; self.end = base + len(image)
+        self.pages = {}; self.words = {}; self.img = image; self.base = base; self.end = base + len(image)
         self.r = [0] * 16; self.n = self.z = self.c = self.v = 0
         self.hooks = {}; self.count = 0; self.trace = None; self.writes = None; self.reads = None
         self.low = strict_low; self.maps = [(0xC0000000, 0xD0000000)]
@@ -32,7 +122,7 @@ class CPU:
             p = bytearray(1 << self.PG); s = k << self.PG
             lo, hi = max(s, self.base), min(s + len(p), self.end)
             if lo < hi: p[lo - s:hi - s] = self.img[lo - self.base:hi - self.base]
-            self.pages[k] = p
+            self.pages[k] = p; self.words[k] = memoryview(p).cast("I")
         return p
     def rb(self, a): a &= M; return self._pg(a)[a & 0xFFF]
     def wb(self, a, v):
@@ -51,12 +141,16 @@ class CPU:
     def rw(self, a):
         a &= M
         if a & 3: raise MemoryError("unaligned ldr %08X at %08X" % (a, self.r[15]))
-        return struct.unpack_from("<I", self._pg(a), a & 0xFFF)[0]
+        p = self.words.get(a >> 12)
+        if p is None: self._pg(a); p = self.words[a >> 12]
+        return p[(a & 0xFFF) >> 2]
     def ww(self, a, v):
         a &= M
         if a & 3: raise MemoryError("unaligned str %08X at %08X" % (a, self.r[15]))
         if self.writes is not None: self.writes.append((self.r[15], a, 4, v & M))
-        struct.pack_into("<I", self._pg(a), a & 0xFFF, v & M)
+        p = self.words.get(a >> 12)
+        if p is None: self._pg(a); p = self.words[a >> 12]
+        p[(a & 0xFFF) >> 2] = v & M
     def rs(self, a): return s32(self.rw(a))
     def mem(self, a, n):
         out = bytearray()
@@ -108,6 +202,9 @@ class CPU:
             return
         w = self.rw(pc); self.count += 1
         if self.trace: self.trace(self, pc, w)
+        try: do = FAST[w]
+        except KeyError: do = FAST[w] = fast(w)
+        if do: return do(self, r, pc)
         c = w >> 28
         if c == 15:
             if (w & 0xFD70F000) == 0xF550F000 or (w & 0xFFF1FE20) == 0xF1000000: r[15] = pc + 4; return   # pld / cps
@@ -271,14 +368,20 @@ class CPU:
             if w >> 20 & 1 and (w >> 12 & 15) != 15: r[w >> 12 & 15] = 0
             r[15] = npc; return
         raise Undefined("%08X: %08X" % (pc, w))
+    def run(self, end, limit):
+        """goes on until it comes to the address `end`"""
+        r, hooks, words, known, most = self.r, self.hooks, self.words, FAST.get, self.count + limit
+        while (pc := r[15]) != end:
+            p = words.get(pc >> 12)
+            if p is None or pc & 3 or pc in hooks or self.trace or not (do := known(p[(pc & 0xFFF) >> 2])): self.step()
+            else: self.count += 1; do(self, r, pc)
+            if self.count > most: raise Stop("instruction limit at %08X" % r[15])
     # ---- call a function
     def call(self, addr, *args, sp=0xCF000000, limit=5_000_000, stack=()):
         r = self.r; r[13] = sp
         for i, x in enumerate(args[:4]): r[i] = x & M
         for i, x in enumerate(tuple(args[4:]) + tuple(stack)): self.ww(sp + i * 4, x)
-        r[14] = 0xFFFFFFF0; r[15] = addr; c0 = self.count
-        while r[15] != 0xFFFFFFF0:
-            self.step()
-            if self.count - c0 > limit: raise Stop("instruction limit at %08X" % r[15])
+        r[14] = 0xFFFFFFF0; r[15] = addr
+        self.run(0xFFFFFFF0, limit)
         return r[0]
 def load(path): return open(path, "rb").read()

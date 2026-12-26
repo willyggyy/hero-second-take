@@ -178,6 +178,41 @@ class Camera(Base):
         self.assertEqual(json.loads((await self.get("/gp/gpMediaList"))[1])["media"][0]["d"], "100GOPRO")
         self.assertEqual((await self.get("/gp/gpMediaMetadata?p=/100GOPRO/GOPR0003.JPG"))[1][:2], b"\xff\xd8")
 
+    async def test_looks(self):
+        """the parts of a colour look go to the program on the card, and its refusals come back as they are"""
+        hello = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])
+        self.assertEqual((hello["base"], hello["look"], hello["live"]), (0, "", ""))
+        part = "put=t%d.0=" + "A" * 2731 + "="
+        for what, code in ((part % 0, 409), ("look=new", 200), (part % 0, 200), (part % 2, 400), ("look=own,4,4,2,film.100", 404), ("look=x&y", 400)):
+            self.assertEqual((await self.ask(what))[0], code, what[:30])
+        self.assertEqual((self.cam.root / "tmp/h3b/up/t0.0").read_bytes(), bytes(2048))
+        self.assertEqual(await self.ask("look=stock,4,4,2,stock.100"), (200, b"restart\n"))         # this camera is not listening
+
+    async def test_live_picture(self):
+        """the links the page asks for reach the camera, no other command does, and a piece comes whole under its new names"""
+        self.assertEqual((await self.get(bridge.LINKS))[0], 200)
+        self.assertEqual(self.cam.linux.links, {"x", "y"})
+        self.cam.linux.links.clear()
+        for other in (bridge.LINKS.replace("live/x", "live/z"), bridge.START):
+            await self.get(other)
+        self.assertEqual(self.cam.linux.links, set())
+        await self.get(bridge.LINKS)
+        self.cam.stream(True)
+        self.addCleanup(self.cam.stream, False)
+        folder, turn = self.cam.root / "var" / "www" / "live", 0
+        for _ in range(100):
+            turn += 1
+            st, text = await self.get("/live/%s/amba.m3u8" % "/".join("xy"[turn >> i & 1] for i in range(10)))
+            names = [n for n in text.decode().split("\n") if n.endswith(".ts")] if st == 200 else []
+            if names:
+                break
+            await asyncio.sleep(0.1)
+        self.assertEqual(len(names), 8)
+        turn += 1
+        st, piece = await self.get("/live/%s/%s" % ("/".join("xy"[turn >> i & 1] for i in range(10)), names[-1]))
+        self.assertEqual((st, piece[:1], len(piece) % 188), (200, b"G", 0))
+        self.assertEqual(piece, (folder / names[-1]).read_bytes())
+
     async def test_photos_from_the_camera(self):
         names = ["G001%04d.JPG" % i for i in range(4, 14)]
         idents = [(await self.start(do, options, camera={"d": "100GOPRO", "names": n}))[1]["id"] for do, options, n in (

@@ -4,14 +4,16 @@ Rules learnt from the firmware's script reader: LF line ends only (CRLF is refus
 another one by naming it, and one file must stay below about 270 commands.
 """
 import json
+import look
 import patches as P
+import view
 
 LIMIT = 180
 FOLDER = "h3b"
 LOG = f"d:\\{FOLDER}\\log.txt"
 FILES = {"bitrate": "bitrate", "anti-blur": "antiblur", "iso-limit": "iso", "sharpness": "sharp", "detail": "detail"}
 FLASHES = ["t app led red_front on 200", "t app led red_back on 200"] * 6     # the blue lights cannot be switched from here
-HEAD = "# H3B-Renew 1.0 for GoPro HERO3 Black, firmware HD3.03.03.00 only\n"
+HEAD = "# H3B-Renew 1.2 for GoPro HERO3 Black, firmware HD3.03.03.00 only\n"
 
 
 def path(name):
@@ -102,10 +104,12 @@ EXTRAS = {"night": night, "autorec": autorec, "superview": superview}
 def _main(order, extras, name):
     """The changes take effect at the next recording: its first step sets up sensor and encoder again (C0429998) and
     copies the picture tables from where they were changed (C04A86C0).  Only with an LCD BacPac, whose live view keeps
-    running, that step is left out (C04297D4) and the user has to change the mode once."""
+    running, that step is left out (C04297D4) and the user has to change the mode once.
+    view comes first: the camera sets up its live picture some time during these seconds.
+    look.ash is there once a look was chosen in the app; without it the shell says so on its serial port and goes on."""
     main = [HEAD.rstrip(), f"# profile {name}", "# Delete this file or take the card out: the camera is back to normal."]
-    main += [call(n) for n in order]
-    main += ["sleep 1", call("log"), f"echo profile {name} >> {LOG}", *FLASHES]
+    main += [call("view")] + [call(n) for n in order]
+    main += ["sleep 1", call("log"), f"echo profile {name} >> {LOG}", call("live"), call("look"), *FLASHES]
     for extra, arguments in (extras or {}).items():
         main += [f"# {extra}"] + EXTRAS[extra](**(arguments or {}))
     return "\n".join(main) + "\n"
@@ -114,7 +118,7 @@ def _main(order, extras, name):
 def compare():
     """two starts by hand: this one keeps the original picture, from the next one on it is the standard profile"""
     main = [HEAD.rstrip(), "# profile compare", "# Keeps the original picture until the camera is switched off; then the standard profile is used."]
-    main += ["sleep 5", f"cp {call('std')} d:\\autoexec.ash", call("log"), f"echo profile compare >> {LOG}"]
+    main += ["sleep 5", f"cp {call('std')} d:\\autoexec.ash", call("log"), f"echo profile compare >> {LOG}", f"echo none > {FOLDER}\\now.txt"]
     return "\n".join(main) + "\n"
 
 
@@ -135,6 +139,7 @@ PROFILES = (
     ("max", "極限位元率", "實驗：Protune 提高到 50–60 Mb/s。要用高速記憶卡，錄影中斷就換回標準。", {"bitrate": "experimental"}, {}),
     ("night2", "夜景照片 2 秒", "拍照固定曝光 2 秒、ISO 400，相機一定要放穩。錄影同標準。", {}, {"night": {"seconds": 2, "iso": 400}}),
     ("night8", "夜景照片 8 秒", "拍照固定曝光 8 秒、ISO 200，適合星空和車流。錄影同標準。", {}, {"night": {"seconds": 8, "iso": 200}}),
+    ("plain", "原廠畫質", "防抖、銳度、降噪、位元率都照原廠，只有 App 的濾鏡和調色有作用。", None, {}),
     ("wide", "SuperView 試驗", "實驗：打開韌體裡沒公開的廣角變形測試，畫面可能不如預期。", {}, {"superview": {}}),
 )
 
@@ -145,9 +150,9 @@ def library(stock, options=None, extras=None):
     profiles = list(PROFILES)
     if options or extras:
         profiles.append(("own", "自訂", "用 build.py 的選項做的設定。", options or {}, extras or {}))
-    files, known, listed = {path("log"): log_script()}, {}, []
+    files, known, listed = {path("log"): log_script(), **{f"{FOLDER}/{k}": v for m in (look, view) for k, v in m.files(stock).items()}}, {}, []
     for ident, title, text, options, extras in profiles:
-        changes, order = P.make(stock, **options), []
+        changes, order = [] if options is None else P.make(stock, **options), []
         for group, name in FILES.items():
             texts = files_for(stock, [p for p in changes if p.group == group], name)
             key = (group, tuple(texts.values()))

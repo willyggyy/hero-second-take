@@ -73,6 +73,7 @@ public final class MainActivity extends Activity {
         if (isDestroyed()) return;
         core = c;
         c.phone.screen = this;
+        c.phone.quick(open);
         web.loadUrl(c.address);
         PackageInfo w = WebView.getCurrentWebViewPackage();
         try {
@@ -253,6 +254,7 @@ public final class MainActivity extends Activity {
         super.onStart();
         open = true;
         later.removeCallbacks(leave);
+        if (core != null) core.phone.quick(true);
         if (web != null) web.onResume();
     }
 
@@ -260,6 +262,7 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         open = false;
+        if (core != null) core.phone.quick(false);
         if (web != null) web.onPause();
         later.postDelayed(leave, PATIENCE);
     }

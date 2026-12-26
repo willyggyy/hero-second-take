@@ -67,7 +67,7 @@ final class Finder {
         });
     }
 
-    /** what the person typed in; without a name any GOPRO… will do */
+    /** what the person typed in; without a name any GoPro… will do */
     synchronized void use(String password, String name) {
         camera.password = password.isEmpty() ? "goprohero" : password;
         phone.keep("password", camera.password);

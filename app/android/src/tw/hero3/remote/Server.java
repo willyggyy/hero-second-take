@@ -241,7 +241,7 @@ final class Server {
                 String v = c.getHeaderField(k);
                 if (v != null) h.append(k).append(": ").append(v).append("\r\n");
             }
-            h.append(q.path.equals("/gp/gpMediaMetadata") ? "Cache-Control: max-age=300\r\n\r\n" : "Cache-Control: no-store\r\n\r\n");
+            h.append(q.path.equals("/gp/gpMediaMetadata") || q.path.endsWith(".THM") ? "Cache-Control: max-age=300\r\n\r\n" : "Cache-Control: no-store\r\n\r\n");
             out.write(h.toString().getBytes(StandardCharsets.ISO_8859_1));
             byte[] b = new byte[32768];
             if (in != null) {

@@ -123,7 +123,7 @@ final class Camera {
         HttpURLConnection c = r.open(new URL(web + target));
         c.setRequestMethod(method);
         c.setConnectTimeout(4000);
-        c.setReadTimeout(20000);
+        c.setReadTimeout(target.startsWith("/gp/gpMediaList") ? 130000 : 20000);        // the list program may take that long, and must not be cut off
         c.setUseCaches(false);
         c.setInstanceFollowRedirects(false);
         c.setRequestProperty("User-Agent", "HERO3");

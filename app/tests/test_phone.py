@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ import unittest
 import zipfile
 from pathlib import Path
 import aiohttp
+import yarl
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -70,7 +72,7 @@ class Phone(unittest.IsolatedAsyncioTestCase):
 
     # ---- helpers
     async def get(self, path, **k):
-        async with self.http.get(self.base + path, allow_redirects=False, **k) as r:
+        async with self.http.get(yarl.URL(self.base + path, encoded=True), allow_redirects=False, **k) as r:
             return r.status, await r.read(), r.headers
 
     async def app(self, what):
@@ -213,11 +215,41 @@ class Phone(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.get("/videos/DCIM/100GOPRO/NIX.JPG"))[0], 404)
         self.assertEqual(json.loads((await self.get("/gp/gpMediaList"))[1])["media"][0]["d"], "100GOPRO")
         self.assertEqual((await self.get("/gp/gpMediaMetadata?p=/" + name))[1][:2], b"\xff\xd8")
+        start = re.search(r"const START = '([^']+)'", (ROOT / "app" / "index.html").read_text(encoding="utf-8"))[1]
+        self.assertEqual((await self.get(start))[0], 200)
+        helper = "/gp/hd2medialist?h3b=%s&" % json.loads((await self.get("/gp/hd2medialist?h3b"))[1])["key"]
+        part = "put=t0.0=" + "A" * 2731 + "="                                                      # the longest thing the page sends
+        self.assertEqual([(await self.get(helper + q))[:2] for q in (part, "look=new", part)], [(409, b"new\n"), (200, b"ok\n"), (200, b"ok\n")])
         await self.button("power")
         self.assertEqual((await self.get("/~/ask?camera/sx"))[0], 410)                             # asleep: the page gets to know
         self.assertEqual((await self.get("/~/ask?bacpac/se"))[1][9], 0)
         self.assertEqual((await self.get("/~/ask?bacpac/PW=%01"))[0], 200)
         self.assertEqual((await self.get("/~/ask?bacpac/se"))[1][9], 1)
+
+    async def test_live_picture(self):
+        """the way round the camera's own web server, asked for exactly as the page does it, comes through the app's server"""
+        page = (ROOT / "app" / "index.html").read_text(encoding="utf-8")
+        links = re.search(r"const LINKS = '([^']+)'", page)[1]
+        await self.connect()
+        self.cam.stream(True)
+        self.assertEqual((await self.get(links))[0], 504)             # the first preview starts the camera's web server anew
+        for _ in range(12):
+            await asyncio.sleep(0.4)
+            if (code := (await self.get(links))[0]) == 200:
+                break
+        self.assertEqual((code, self.cam.linux.links), (200, {"x", "y"}))
+        way = lambda turn: "/live/" + "".join("xy"[turn >> i & 1] + "/" for i in range(10))
+        names, end = [], time.time() + 12
+        for turn in range(1000):
+            code, text, _ = await self.get(way(turn) + "amba.m3u8")
+            names = [n for n in text.decode().split("\n") if n.endswith(".ts")] if code == 200 else []
+            if names or time.time() > end:
+                break
+            await asyncio.sleep(0.1)
+        self.assertEqual(len(names), 8)
+        code, piece, _ = await self.get(way(turn + 1) + names[-1])
+        self.assertEqual((code, piece[:1], len(piece) % 188), (200, b"G", 0))
+        self.assertEqual(piece, (self.cam.root / "var" / "www" / "live" / names[-1]).read_bytes())
 
     async def test_saving(self):
         await self.connect()

@@ -3,22 +3,27 @@
 * camera/.. commands are answered by the original machine code of HD3.03.03.00, run by firmware/tests/armemu.py
 * /gp/gpExec follows the disassembled original (parameter order, lengths, decoding, quotes)
 * start.sh and api.sh are the real files from the card, run by a real shell; only paths, mount and wget are redirected
-Not the real thing: recording, preview pictures and everything that needs hardware are acted out.
+* the scripts on the card run in the original's own shell (firmware/tests/camshell.py), at the start and when a colour look is chosen
+* the live picture has the original's tables, packets and file names, and the web server forgets as little as the original's (stream.py, Memory)
+Not the real thing: recording, what the preview shows and everything that needs hardware are acted out.
 
 python app/tests/fakecam.py [--wifi 8010] [--web 8080] [--card FOLDER]
 """
 import argparse
 import asyncio
 import atexit
+import hashlib
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+from collections import OrderedDict
 from pathlib import Path
 from urllib.parse import unquote_to_bytes
 from aiohttp import web
@@ -28,6 +33,10 @@ sys.path[:0] = [str(ROOT / "firmware"), str(ROOT / "firmware" / "src"), str(ROOT
 import armemu  # noqa: E402
 import build  # noqa: E402
 import camshell  # noqa: E402
+import look  # noqa: E402
+import patches as P  # noqa: E402
+import stream  # noqa: E402
+import view  # noqa: E402
 
 CFG, SYS, APPS, BUF = 0xC4000000, 0xC08E6660, 0xC4100000, 0xC4200000
 TABLE = {}                                     # two letters -> address of the handler, read from the image
@@ -43,6 +52,21 @@ def handlers():
     return TABLE
 
 
+def cube(n):
+    """stands for the camera's own colour table n (0-4, for high ISO 5-9): 16 x 16 x 16 x (r, g, b), 10 bits each, blue runs fastest"""
+    out, more = [], 1.1 + 0.05 * n
+    for i in range(4096):
+        rgb = [(i >> s & 15) * 1023 / 15 for s in (8, 4, 0)]
+        grey = sum(rgb) / 3
+        r, g, b = (min(1023, max(0, round(grey + (v - grey) * more))) for v in rgb)
+        out.append(r | g << 10 | b << 20 | (i & 1) << 30)
+    return bytes([0xC0 + n]) * 128 + struct.pack("<4096I", *out) + bytes([0xD0 + n]) * 1024
+
+
+look.MD5 = hashlib.md5(b"".join(cube(i) for i in range(5)) + cube(6)).hexdigest()      # the real ones are the maker's and stay in the camera
+VIEWFINDER = {7: 0x35, 30: 0x32, 33: 0x2C, 35: 0x2C, 34: 0x2D, 36: 0x2D, 37: 0x32, 38: 0x31, 39: 0x31, 41: 0x33, 42: 0x33, 43: 0x33}      # C0429E7C: which one goes with the mode that is recorded; all others 0x30
+
+
 class Rtos:
     """the part of the camera's main program that answers Wi-Fi commands"""
 
@@ -51,7 +75,7 @@ class Rtos:
         self.fn = handlers()
         c = self.c = armemu.CPU(bytes(image))
         self.lock, self.recording, self.busy_since = threading.RLock(), False, 0.0
-        self.minutes, self.photos_left, self.photos, self.videos, self.bars, self.card, self.preview = 92, 2310, 0, 0, 2, True, False
+        self.minutes, self.photos_left, self.photos, self.videos, self.percent, self.charging, self.card, self.preview = 92, 2310, 0, 0, 64, False, True, False
         armemu.THUMB.update({0xC0209F20: camshell._strlen, 0xC0209E10: camshell._strcpy, 0xC0209A60: camshell._memcpy, 0xC0209A80: camshell._memset})
         c.ww(0xC09E0140, CFG)
         c.put(CFG, bytes(0x400))
@@ -69,8 +93,6 @@ class Rtos:
         h[0xC01ABA3C] = lambda c: self.photos_left
         h[0xC0330674] = lambda c: self.minutes * 60
         h[0xC0308514] = lambda c: self.videos
-        h[0xC0336214] = lambda c: 0
-        h[0xC01749B8] = lambda c: self.bars
         h[0xC013E9C4] = lambda c: 67
         for off, v in ((0x02, 2), (0x95, 5), (0x96, 2), (0x97, 2), (0x9A, 4), (0x9C, 5), (0xA3, 0)):
             c.wb(CFG + off, v)
@@ -101,6 +123,8 @@ class Rtos:
                 if code in ("VM", "LL") and ok:
                     ok = self.run(code, payload)[0] == 0
                 return b"\0" if ok else b"\1"
+            self.c.ww(0xC09E0174, self.percent)
+            self.c.wb(SYS + 0x74, self.charging)
             status, data = self.run(code, payload)
             if code == "CM" and status == 0:
                 self.c.wb(SYS + 0x49, payload[0])
@@ -126,6 +150,8 @@ class Linux:
         self.put("proc/stat", "cpu 1 2 3 4 %f\n" % time.time())
         self.put("proc/mounts", "tmpfs /tmp tmpfs rw 0 0\n")
         self.put("bin/sh", "")
+        self.put("bin/ln", "")
+        self.links = set()                                        # in /tmp/live, each leads back to /tmp/live
         self.put("usr/local/gopro/cgi-bin/hd2medialist", "#!/bin/sh\nprintf 'Content-type: application/json\\n\\n{\"stock\":true}\\n'\n")
         self.sh = shutil.which("sh") or next((str(p) for p in (Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git").glob("**/bin/sh.exe")), None)
         if not self.sh:
@@ -134,7 +160,9 @@ class Linux:
         self.put("stub/mount", '#!/bin/sh\n[ "$1" = --bind ] && [ $# = 3 ] || { echo "mount: $*" >&2; exit 1; }\n[ -e "$2" ] && [ -e "$3" ] || exit 1\necho "none ${3#%s} tmpfs rw 0 0" >> %s/proc/mounts\necho "${2#%s} ${3#%s}" >> %s/run/binds\n' % (r, r, r, r, r))
         self.put("stub/setsid", '#!/bin/sh\nexec "$@"\n')
         self.put("stub/wget", '#!/bin/sh\n# only what BusyBox 1.19.3 knows\n[ "$1" = -q ] && [ "$2" = -T ] && [ "$4" = -O ] && [ "$5" = - ] && [ $# = 6 ] || { echo "wget: $*" >&2; exit 1; }\nurl="$6"\ncase "$url" in http://10.9.9.9/*) ;; *) exit 1 ;; esac\nexec curl -s -f --globoff -m "$3" "http://127.0.0.1:%d/${url#http://10.9.9.9/}"\n' % wifi_port)
-        for n in ("mount", "setsid", "wget"):
+        self.put("stub/SendToItron", "#!/bin/sh\nexec curl -s -f -m 20 http://127.0.0.1:%d/itron/$1\n" % wifi_port)
+        self.put("stub/usleep", "#!/bin/sh\n[ $1 = 200000 ] && exec sleep 0.2\n")
+        for n in ("mount", "setsid", "wget", "SendToItron", "usleep"):
             os.chmod(self.root / "stub" / n, 0o755)
         self.commands = []
 
@@ -200,6 +228,11 @@ class Linux:
                 self.last = self.shell(f)
                 if self.last.returncode or self.last.stderr:
                     print("%s ended with %d: %s" % (words[0], self.last.returncode, self.last.stderr.decode("utf-8", "replace").strip()), file=sys.stderr, flush=True)
+        if prog == "/bin/ln":
+            for one in line.split(";"):                           # the whole line goes to system()
+                m = re.fullmatch(r"\s*(?:/usr/local/gopro/bin/[./]+/bin/)?ln -s \. /tmp/live/(\w+)", one)
+                if m:
+                    self.links.add(m[1])
         return 200, None
 
     def cgi(self, name, query):
@@ -216,6 +249,29 @@ class Linux:
         return int(low.pop("status", "200")[:3]), low, body
 
 
+class Memory:
+    """The camera's web server (cherokee 1.2.101, iocache = 1) knows its last 40 names, and for 300 s how long each file was or that there
+    was none.  The contents always come from the file as it is now: when it was written over, it ends too early, or zeros follow
+    and then the connection breaks.  Compared with the original's own code, run by armemu.py"""
+
+    def __init__(self):
+        self.names = OrderedDict()
+
+    def read(self, name, file):
+        """-> None, or the length it promises and the bytes that come"""
+        size, until = self.names.pop(name, (None, 0))
+        there = file is not None and file.is_file()
+        if until < time.time():
+            size, until = file.stat().st_size if there else None, time.time() + 300
+        self.names[name] = size, until
+        while len(self.names) > 40:
+            self.names.popitem(last=False)
+        if size is None:
+            return None
+        data = file.read_bytes() if there else b""
+        return size, (data + bytes(-len(data) % 4096))[:size]
+
+
 MAC = bytes.fromhex("D4D919A0B1C2")
 
 
@@ -225,33 +281,58 @@ class Camera:
         self.radio, self.ssid, self.mac = True, "GOPRO-BP-" + MAC.hex().upper(), MAC
         self.slow, self.woke = False, 0.0                         # slow: starting up takes as long as in the real one
         self.speed, self.cut = 0, False                           # bytes a second for files, 0: no limit
-        atexit.register(lambda: self.preview and self.preview.kill())
+        self.folders, self.asking, self.takes, self.sulks, self.until, self.asked = True, 0, 0.0, 45, 0.0, []      # the list of films and photos, see medialist
+        self.fragile = False                                      # a camera that does not bear a bigger live picture
+        self.memory, self.served, self.away, self.told = Memory(), False, 0.0, None
+        atexit.register(lambda: self.preview and self.preview.stop())
         self.rtos = Rtos()
         self.root = Path(root or tempfile.mkdtemp(prefix="fakecam"))
         if not root:
             atexit.register(shutil.rmtree, self.root, True)
         self.card = Path(card)
         self.linux = Linux(self.root, self.card, wifi_port)
-        self.log = []
+        self.log, self.shell, self.booting = [], None, threading.RLock()
         self.count()
 
     def boot(self):
         """switching on: the original shell runs autoexec.ash from the card and writes its log there"""
-        import patches as P
-        auto = self.card / "autoexec.ash"
-        (self.card / "h3b" / "log.txt").unlink(missing_ok=True)
-        if not auto.is_file():
-            return
-        stock = build.stock_firmware()[1]
-        sh = camshell.Shell(bytes(stock.b), {"d:\\" + p.relative_to(self.card).as_posix().replace("/", "\\"): p.read_bytes() for p in [auto, *(self.card / "h3b").glob("*.ash")]})
-        use = lambda: sh.cpu.put(P.AAA_LIVE, sh.cpu.mem(P.AAA_STATIC, 0x60))       # what a mode change does
-        use()
-        sh.stubs["t"] = lambda av: use() if av[:3] == ["t", "app", "appmode"] else None
-        sh.stubs["ver"] = lambda av: None
-        sh.boot()
+        with self.booting:
+            (self.card / "h3b" / "log.txt").unlink(missing_ok=True)
+            sh = self.shell = camshell.Shell(bytes(build.stock_firmware()[1].b), {"z:\\a5s_cc_3d_color_0_%s_%d.bin" % (kind, i): cube(n + i) for n, kind in ((0, "still"), (5, "hiiso")) for i in range(5)})
+            use = lambda: sh.cpu.put(P.AAA_LIVE, sh.cpu.mem(P.AAA_STATIC, 0x60))   # what a mode change does
+            use()
+            sh.stubs["t"] = lambda av: use() if av[:3] == ["t", "app", "appmode"] else av[1] == "cal"
+            sh.stubs["ver"] = lambda av: None
+            if (self.card / "autoexec.ash").is_file():
+                self.with_card(sh.boot)
+            for high in (0, 1):                                   # the card is faster: only now the camera sets up its picture and reads its colours
+                sh.cpu.call(0xC04240E4, 0xFE, high, limit=1_000_000)
+            for i in range(4):
+                self.rtos.c.ww(look.BATTERY + 4 * i, sh.cpu.rw(look.BATTERY + 4 * i))
+
+    def with_card(self, act):
+        """the main system reads and writes the files on the card"""
+        sh, files = self.shell, [p for p in [self.card / "autoexec.ash", *(self.card / "h3b").glob("*")] if p.is_file()]
+        before = {"d:\\" + p.relative_to(self.card).as_posix().replace("/", "\\"): p.read_bytes() for p in files}
+        for name in [n for n in sh.files if n.startswith("d:")]:
+            del sh.files[name]
+        sh.files.update({k: bytearray(v) for k, v in before.items()})
+        act()
         for name, data in sh.files.items():
-            if name.endswith("log.txt"):
-                (self.card / "h3b" / "log.txt").write_bytes(bytes(data))
+            if name.startswith("d:") and before.get(name) != data:
+                f = self.card / name[3:].replace("\\", "/")
+                f.parent.mkdir(exist_ok=True)
+                f.write_bytes(bytes(data))
+
+    def itron(self, number):
+        """a message from Linux to the main system"""
+        with self.booting:
+            if self.shell:
+                self.with_card(lambda: self.shell.from_linux(int(number, 0)))
+
+    def colours(self):
+        """the tables 0, 1, 3 for low and 1 for high ISO that the camera uses now"""
+        return [self.shell.cpu.mem(a, look.CUBE) for a in (look.CUBES, look.CUBES + look.CUBE, look.CUBES + 3 * look.CUBE, look.CUBES_HIGH_ISO + look.CUBE)]
 
     # ---- the card
     def media(self):
@@ -320,20 +401,26 @@ class Camera:
         return True
 
     def stream(self, on):
-        """the preview as the original writes it: pieces of eight pictures, a list of the newest ones"""
-        d = self.root / "var" / "www" / "live"
+        """the preview; what it has written stays when it stops"""
         self.rtos.preview = bool(on)
         if self.preview and not on:
-            self.preview.terminate()
-            self.preview.wait()
-            for f in d.iterdir():
-                f.unlink()
+            self.preview.stop()
             self.preview = None
         elif on and not self.preview:
-            size = "320x240" if self.rtos.c.rb(CFG + 2) in (37, 41, 42, 30, 43) else "432x240"
-            self.preview = subprocess.Popen(["ffmpeg", "-v", "error", "-re", "-f", "lavfi", "-i", "testsrc2=s=%s:r=30000/1001" % size, "-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p", "-b:v", "600k", "-maxrate", "600k", "-bufsize", "300k",
-                                             "-force_key_frames", "expr:not(mod(n,8))", "-x264-params", "cabac=0:bframes=0:open-gop=1:scenecut=0:keyint=32:min-keyint=1:8x8dct=0:weightp=0",
-                                             "-f", "hls", "-hls_time", "0.26", "-hls_list_size", "8", "-hls_flags", "delete_segments+omit_endlist", "-hls_segment_filename", str(d / "amba_hls-%d.ts"), str(d / "amba.m3u8")], stdin=subprocess.DEVNULL)
+            if not self.served:                                   # C02EE978: the first time it starts the web server anew
+                self.served, self.away, self.memory = True, time.time() + 1, Memory()
+            size, fps, each, kbit = self.viewfinder()
+            if self.fragile and int(size.split("x")[1]) > 240:
+                self.on = self.radio = False                      # nothing moves any more until its battery is taken out
+                return
+            self.preview = stream.Preview(self.root / "var" / "www" / "live", size, fps, each, kbit)
+
+    def viewfinder(self):
+        """size, pictures a second, pictures in a piece and bitrate of the live picture: from the camera's tables, as C02F5CF4 reads them"""
+        c = self.shell.cpu if self.shell else self.rtos.c
+        mode, pal = VIEWFINDER.get(self.rtos.c.rb(CFG + 2), 0x30), self.rtos.run("sx")[1][17] >> 5 & 1
+        w, h, _, rate = (c.rw(view.SIZES[pal] + 20 * mode + 4 * i) for i in range(1, 5))
+        return "%dx%d" % (w, h), {1: "30000/1001", 24: "24000/1001", 25: "25"}[rate], c.rw(view.GROUP), 1000 * struct.unpack("<f", c.mem(P.BITRATE + 0x40 * mode + 4, 4))[0]
 
     # ---- the Wi-Fi module
     async def wifi(self, q):
@@ -387,6 +474,10 @@ class Camera:
         while not self.radio:
             await asyncio.sleep(0.2)
 
+    async def from_linux(self, q):
+        await asyncio.to_thread(self.itron, q.match_info["number"])
+        return web.Response(text="ok")
+
     async def button(self, q):
         """the buttons on the camera, for tests: /button/wifi  /button/power  /button/shutter  /button/slow  /button/crawl  /button/cut"""
         name = q.match_info["name"]
@@ -410,13 +501,53 @@ class Camera:
 
     def asleep(self):
         """Linux and its memory disk are gone"""
-        self.rtos.recording = False
+        self.rtos.recording, self.shell = False, None
         self.stream(False)
+        self.served, self.memory = False, Memory()
+        self.linux.links.clear()
+        for f in (self.root / "var" / "www" / "live").iterdir():
+            f.unlink()
         shutil.rmtree(self.root / "tmp" / "h3b", ignore_errors=True)
         (self.root / "run" / "binds").unlink(missing_ok=True)
         self.linux.put("proc/mounts", "tmpfs /tmp tmpfs rw 0 0\n")
 
     # ---- the web server (port 8080 from outside)
+    def folder_page(self, path, folder):
+        """cherokee's list of a folder, with the camera's own templates; sizes as cherokee_strfsize rounds them"""
+        def size(n):
+            if n < 1000:
+                return str(n), ""
+            for unit in "KMGT":
+                n, rest = n >> 10, n & 1023
+                if n < 973:
+                    break
+            if n < 9 or n == 9 and rest < 973:
+                rest = (rest * 5 + 256) // 512
+                return ("%d.%d" % (n + rest // 10, rest % 10), unit)
+            return str(n + (rest >= 512)), unit
+        row = '<tr>\n  <td style="width: 1px;">\n    <img class="icon" src="/icons/%s.png" alt="[]" />\n  </td>\n  <td>\n    <a class="link" href="%s">%s</a>\n  </td>\n  %s\n</tr>\n'
+        out = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">\n<html>\n<body>\n<div id="main"><pre></pre>\n<div id="dirlist">\n<table>\n<thead class="headings"><tr><td>&nbsp;</td><td>\n<a href="?order=N">Name</a>\n</td><td>\n<a href="?order=S">Size</a>\n</td></tr></thead>\n<tbody>\n'
+        out += row % ("arrow_turn_left", "..", "Parent Directory", "")
+        for f in sorted(folder.iterdir(), key=lambda f: (f.is_file(), f.name)):
+            name = f.name + "/" * f.is_dir()
+            out += row % ("page_white", name, name, '<td class="size">\n    <span class="size">%s</span><span class="unit">%s</span>\n  </td>' % (("-", "") if f.is_dir() else size(f.stat().st_size)))
+        return out + "</tbody>\n</table>\n</div>\n</div>\n</body>\n</html>\n"
+
+    async def list_program(self, q):
+        """gpMediaList and its helper lu_smarty: one at a time.  A second question at the same time, one while the camera records, and all for
+        the next 45 s after an answer that nobody fetched get 420 and nothing else"""
+        if self.asking or self.rtos.recording or time.time() < self.until:
+            return web.Response(status=420)
+        self.asking = 1
+        try:
+            await asyncio.sleep(self.takes)
+        finally:
+            self.asking = 0
+        if q.transport is None or q.transport.is_closing():
+            self.until = time.time() + self.sulks
+            return web.Response(status=404)
+        return web.json_response(self.medialist())
+
     def medialist(self):
         dirs = {}
         for f in self.media():
@@ -438,11 +569,12 @@ class Camera:
         if not self.on or self.since() < 25:
             return web.Response(status=504)
         name, query = q.match_info["name"], q.rel_url.raw_query_string
+        self.asked.append(name)
         if name == "gpExec":
             status, why = await asyncio.to_thread(self.linux.gpexec, query)
             return web.json_response({"status": "ok"} if status == 200 else {"status": "fail", "code": why}, status=status)
         if name == "gpMediaList":
-            return web.json_response(self.medialist())
+            return await self.list_program(q)
         if name == "gpMediaMetadata":
             f = self.card / "DCIM" / args_path(query)
             t = await asyncio.to_thread(thumbnail, f) if f.is_file() else None
@@ -465,6 +597,9 @@ class Camera:
         if self.card.resolve() not in [f, *f.parents]:
             return web.Response(status=403)
         if f.is_dir():
+            if not (f / "index.html").is_file():
+                self.asked.append(q.path)
+                return web.Response(text=self.folder_page(q.path, f), content_type="text/html") if self.folders and q.path.endswith("/") else web.Response(status=404)
             f = f / "index.html"
         if getattr(self, "live_app", False) and f.parent.name == "app" and (ROOT / "app" / f.name).is_file():
             shutil.copy(ROOT / "app" / f.name, f)                 # always the newest page while working on it
@@ -500,16 +635,37 @@ class Camera:
 
     async def live(self, q):
         await self.air()
-        f = self.root / "var" / "www" / "live" / Path(q.match_info["path"]).name
-        try:
-            return web.Response(body=f.read_bytes(), headers={"Cache-Control": "no-store"})
-        except OSError:
+        *way, name = [x for x in q.match_info["path"].split("/") if x not in ("", ".")] or [""]
+        f = self.root / "var" / "www" / "live" / name if set(way) <= self.linux.links and len(way) <= 40 else None
+        if not way and name == "amba.m3u8":                       # option -s: for this one name it waits until there is a new piece, 0.1 s at most
+            end, count = time.time() + 0.1, lambda: self.preview and self.preview.count
+            while time.time() < end and count() == self.told:
+                await asyncio.sleep(0.01)
+            self.told, name = count(), "aaba.m3u8"                # and answers with a copy
+            if not f.is_file():
+                return web.Response(status=404)
+        found = self.memory.read("/".join([*way, name]), f)
+        if found is None:
             return web.Response(status=404)
+        size, data = found
+        r = web.StreamResponse(headers={"Content-Length": str(size)})
+        await r.prepare(q)
+        await r.write(data)
+        if len(data) < size:
+            q.transport.close()
+        return r
 
     async def serve(self, wifi_port, web_port, host="127.0.0.1"):
-        a, b = web.Application(), web.Application()
+        @web.middleware
+        async def there(q, handler):
+            if time.time() < self.away:
+                q.transport.abort()
+                return web.Response(status=503)
+            return await handler(q)
+        a, b = web.Application(), web.Application(middlewares=[there])
         a.router.add_get("/{kind:camera|bacpac}/{code}", self.wifi)
         a.router.add_get("/button/{name}", self.button)
+        a.router.add_get("/itron/{number}", self.from_linux)
         b.router.add_get("/gp/{name}", self.gp)
         b.router.add_get("/videos/{path:.*}", self.files)
         b.router.add_get("/live/{path:.*}", self.live)
@@ -540,11 +696,11 @@ def sample(card, clips=True):
         (card / name).parent.mkdir(exist_ok=True)
         (card / name).write_bytes(data)
 
-    def photo(name, n, w=1600, h=1200):
+    def photo(name, n, w=1000, h=750):
         x, y = np.meshgrid(np.linspace(0, 1, w, dtype=np.float32), np.linspace(0, 1, h, dtype=np.float32))
         hill = 0.55 - 0.12 * np.abs(np.sin(x * 7 + n)) - 0.05 * np.abs(np.sin(x * 19 + 2 * n))
         im = np.where((y > hill)[..., None], np.stack([60 + 30 * x, 110 - 40 * y, 80 + 50 * np.sin(n + x * 3)], -1), np.stack([225 - 60 * y, 190 + 40 * y, 150 + 90 * y], -1))
-        cv2.putText(im := im.clip(0, 255).astype(np.uint8), name[:8], (60, h - 90), cv2.FONT_HERSHEY_SIMPLEX, 4, (245, 245, 245), 10)
+        cv2.putText(im := im.clip(0, 255).astype(np.uint8), name[:8], (40, h - 56), cv2.FONT_HERSHEY_SIMPLEX, 2.5, (245, 245, 245), 6)
         cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tofile(d / name)
     names = [("GOPR0003.JPG", 3)] + [("G001%04d.JPG" % i, i) for i in range(4, 14)] + [("GOPR0014.JPG", 14), ("GOPR0016.JPG", 16)]
     for n, i in names:

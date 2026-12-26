@@ -2,17 +2,20 @@
 
 The script parser, the job runner and the command handlers are the original machine code from the
 firmware image, executed by armemu.  Only the operating system underneath (memory, tasks, files, delays)
-is replaced, by the small hooks below.  `t app ...` runs the original code too; what it does to the outside
-(lamps, button messages, mode changes) is collected in `effects`.  Other `t ...` commands are only recorded.
+is replaced, by the small hooks below.  `t app ...` and `t cal ...` run the original code too; what they do to the
+outside (lamps, button messages, mode changes, messages to the picture processor) is collected in `effects`.
+`t ia2 ...` is only recorded.
 """
 import re
 import struct
 import armemu
-from armemu import CPU, BASE, Stop
+from armemu import CPU, BASE
 
 NODE_MAGIC, HEAD = 0x2315679F, 0xC0616870
 JOB = 0xC0232854
-TEST_NODE, TEST_APP, SETTINGS = 0x9385671A, 0xC0293774, 0xC09E0140
+JOB_SIZE = 0xADB4
+FROM_LINUX = 0xC033428C      # receives the numbers that Linux sends with /usr/bin/SendToItron
+TEST_NODE, TEST_APP, TEST_CAL, SETTINGS = 0x9385671A, 0xC0293774, 0xC053D8F0, 0xC09E0140
 LAMPS = {(0x2D, 1): "front", (0x66, 0): "back", (0x26, 1): "top and bottom"}      # pin and level that light it, as while recording
 BUTTONS = {0xD801000A: "power down", 0xD801080A: "power up", 0xD801000C: "shutter down", 0xD801080C: "shutter up"}
 MODES = {0: "video", 1: "photo", 2: "burst", 3: "time lapse"}
@@ -89,6 +92,7 @@ class Shell:
         self.files = {k.lower(): bytearray(v) for k, v in files.items()}
         self.log, self.console, self.slept_ms, self.depth = [], [], 0, 0
         self.heap, self.next_id, self.fds = 0xC3000000, 0x40, {}
+        self.jobs, self.freed = [], []
         cpu = self.cpu = CPU(image)
         self._link_commands(image)
         cpu.wb(BOOT_DONE, 1)
@@ -96,9 +100,12 @@ class Shell:
         t.update({0xC0209F20: _strlen, 0xC0209E10: _strcpy, 0xC020A0B2: _strncat, 0xC020A05A: _strcat, 0xC0208DD0: armemu._atoi, 0xC0208D34: lambda c: _strtoul(c, c.r[2])})
         t[0xC0208C50] = self._sprintf
         t[0xC0208C7C], t[0xC0208B7C] = self._snprintf, self._vsprintf                 # used by the message log that `dmesg rtos` shows
+        t[0xC020821C] = lambda c: c.r[0] + 32 if 65 <= c.r[0] <= 90 else c.r[0]        # tolower
         h = cpu.hooks
-        h[0xC011AB40] = lambda c: (c.ww(c.r[2], self.alloc(c.r[1])), 0)[1]
-        h[0xC011ACD8] = h[0xC0142014] = lambda c: 0
+        h[0xC011AB40] = self._allocate
+        h[0xC011ACD8] = lambda c: (self.freed.append(c.r[1]), 0)[1]
+        h[0xC0142014] = h[0xC011EDFC] = lambda c: 0                                    # close; a letter on the serial port
+        h[0xC013F204] = lambda c: (c.wb(c.r[1], 1), 0)[1]                              # is the card there? (savebin asks)
         for a in (0xC010B9C8, 0xC010BA3C, 0xC0144E90, 0xC0144EC8, 0xC011AD58, 0xC011B128, 0xC011A514, 0xC011A6F4, 0xC010E588, 0xC0141D10, 0xC0100AE8,
                   0xC011A800, 0xC011A804, 0xC011A9DC, 0xC011AE4C, 0xC011AF44, 0xC011AFB8, 0xC010C8B4):
             h[a] = lambda c: 0
@@ -120,7 +127,7 @@ class Shell:
     def _link_test_commands(self):
         c, h = self.cpu, self.cpu.hooks
         after = 0
-        for name, fn in (("", 0), ("ia2", TEST_APP - 4), ("app", TEST_APP)):
+        for name, fn in (("", 0), ("cal", TEST_CAL), ("ia2", TEST_APP - 4), ("app", TEST_APP)):
             text, node = self.alloc(8), self.alloc(16)
             c.put(text, name.encode() + b"\0")
             for i, v in enumerate((TEST_NODE, text, fn, after)):
@@ -140,6 +147,9 @@ class Shell:
         h[0xC01211DC] = lambda c: self._effect("pin", c.r[0], 0)
         h[0xC02F23C4] = lambda c: self._effect("button", BUTTONS.get(c.r[0], hex(c.r[0])))
         h[0xC01AB5C0] = lambda c: self._effect("mode", MODES.get(c.r[0], c.r[0]))
+        h[0xC0144E64] = lambda c: 0
+        h[0xC013F144] = lambda c: (c.wb(c.r[1] + 4, ord("Z")), 0)[1]                   # drive letter of the built-in files
+        h[0xC02EC074] = lambda c: self._effect("picture", c.r[0], c.r[1])
 
     def _effect(self, *what):
         self.effects.append(what)
@@ -157,6 +167,13 @@ class Shell:
             self.cpu.ww(a + 12, b)
         self.cpu.ww(HEAD, nodes[0])
         self.commands = {self.cpu.cstr(self.cpu.rw(a + 4)): self.cpu.rw(a + 8) for a in nodes}
+
+    def _allocate(self, c):
+        a = self.alloc(c.r[1])
+        if c.r[1] == JOB_SIZE:
+            self.jobs.append(a)
+        c.ww(c.r[2], a)
+        return 0
 
     def alloc(self, n):
         a = self.heap
@@ -185,15 +202,16 @@ class Shell:
         def one(m):
             if m.group(0) == "%%":
                 return "%"
-            v, k = next(args), m.group(3)
+            flags, k = re.sub(r"\*", lambda _: str(next(args)), m.group(1)), m.group(3)
+            v = next(args)
             if k == "s":
-                return ("%" + m.group(1) + "s") % (c.cstr(v) if v else "(null)")
+                return ("%" + flags + "s") % (c.cstr(v) if v else "(null)")
             if k in "di":
-                return ("%" + m.group(1) + "d") % armemu.s32(v)
+                return ("%" + flags + "d") % armemu.s32(v)
             if k == "c":
                 return chr(v & 255)
-            return ("%" + m.group(1) + {"u": "d", "p": "X"}.get(k, k)) % v
-        return re.sub(r"%([-0 #+.\d]*)(l?)([sdiuxXpc%])", one, c.cstr(fmt))
+            return ("%" + flags + {"u": "d", "p": "X"}.get(k, k)) % v
+        return re.sub(r"%([-0 #+.\d*]*)(l?)([sdiuxXpc%])", one, c.cstr(fmt))
 
     def _sprintf(self, c):
         s = self._format(c, c.r[1], 2)
@@ -242,8 +260,13 @@ class Shell:
         c.wb(into + 0xECC, 0x20)
         return 0
 
+    def _text(self, a):
+        """file names come in bytes, or in 16 bit characters from the parts that switch to those"""
+        c, step = self.cpu, 1 if self.cpu.rb(a + 1) else 2
+        return bytes(iter(lambda i=iter(range(a, a + 1000, step)): c.rb(next(i)), 0)).decode("latin1") if step == 2 else c.cstr(a)
+
     def _open(self, c):
-        n, mode = c.cstr(c.r[0]).lower(), c.cstr(c.r[1])
+        n, mode = self._text(c.r[0]).lower(), self._text(c.r[1])
         if "r" in mode and n not in self.files:
             return 0
         if "w" in mode:
@@ -270,8 +293,18 @@ class Shell:
         return self.next_id
 
     def _start(self, c):
-        self.run_job(c.r[7])
+        self.run_job(next(j for j in reversed(self.jobs) if self.cpu.rh(j + 0x8000) == c.r[0] & 0xFFFF))
         return 0
+
+    def from_linux(self, number, kind=0xFFFFABC0, p1=0, p2=0):
+        """what the main system does when Linux runs `SendToItron number`; the answer's flags word"""
+        c, message, answer = self.cpu, self.alloc(64), self.alloc(0x140)
+        for i, v in enumerate((0x0014AB02, kind, number, p1, p2)):
+            c.ww(message + 4 * i, v)
+        c.ww(answer + 0x104, 0xFFFFFFFF)
+        c.r[13] = 0xCE000000
+        c.call(FROM_LINUX, message, answer)
+        return c.rw(answer + 0x104)
 
     def argv(self, job):
         c = self.cpu
@@ -281,17 +314,12 @@ class Shell:
         c = self.cpu
         av = self.argv(job)
         self.log.append(("cmd", av))
-        if av and av[0] in self.stubs:
-            self.stubs[av[0]](av)
+        if av and av[0] in self.stubs and not self.stubs[av[0]](av):      # a stand-in that says True lets the original run
             return
         saved, flags = list(c.r), (c.n, c.z, c.c, c.v)
         self.depth += 1
         c.r[0], c.r[13], c.r[14], c.r[15] = job, 0xCF000000 - 0x100000 * self.depth, 0xFFFFFFF0, JOB
-        n0 = c.count
-        while c.r[15] != 0xFFFFFFF0:
-            c.step()
-            if c.count - n0 > self.limit:
-                raise Stop(f"instruction limit in {av}")
+        c.run(0xFFFFFFF0, self.limit)
         self.depth -= 1
         c.r[:] = saved
         c.n, c.z, c.c, c.v = flags

@@ -96,6 +96,22 @@
   }
  },
  {
+  "id": "plain",
+  "name": "原廠畫質",
+  "text": "防抖、銳度、降噪、位元率都照原廠，只有 App 的濾鏡和調色有作用。",
+  "check": {
+   "anti-blur switch": "0x00",
+   "anti-blur switch in use": "0x00",
+   "gain limit": "0x0024",
+   "gain limit in use": "0x0024",
+   "1080p60 bitrate": "0x41f00000",
+   "1080p60 Protune bitrate": "0x42340000",
+   "sharpness, standard table 1, ISO 800": "0x00060006",
+   "sharpness, Protune table 0, ISO 100": "0x00000000",
+   "smoothing, standard table 0, ISO 1600": "0x00d10057"
+  }
+ },
+ {
   "id": "wide",
   "name": "SuperView 試驗",
   "text": "實驗：打開韌體裡沒公開的廣角變形測試，畫面可能不如預期。",

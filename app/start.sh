@@ -11,7 +11,11 @@ if ! grep -q " $C " /proc/mounts; then
 	cp $C $D/original
 	chmod 755 $D/original
 fi
-[ -s $D/key ] || (cat /proc/uptime /proc/stat; date; dd if=/dev/urandom bs=16 count=1) 2>/dev/null | md5sum | cut -c1-16 > $D/key
+if [ ! -s $D/key ]; then
+	(cat /proc/uptime /proc/stat; date; dd if=/dev/urandom bs=16 count=1) 2>/dev/null | md5sum | cut -c1-16 > $D/key
+	# without our script nobody has written at this start which colours are in use
+	grep -q 'live\.ash' /tmp/fuse_d/autoexec.ash 2>/dev/null || rm -f /tmp/fuse_d/h3b/now.txt
+fi
 sed 's/\r$//' $A/api.sh > $D/new
 cmp -s $D/new $D/api || cat $D/new > $D/api
 chmod 755 $D/api

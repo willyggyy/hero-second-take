@@ -8,14 +8,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "firmware"), str(ROOT / "firmware" / "tests")]
 import build
+import look
 import package
 import patches as P
 import sdcard
+import view
 from camshell import LAMPS, Shell
 
 
+CUBES = {f"z:\\a5s_cc_3d_color_0_{kind}_{i}.bin": bytes([first + i]) * look.CUBE for kind, first in (("still", 0x10), ("hiiso", 0x20)) for i in range(5)}
+
+
+OWN_NOTES = {0xC07BE2E8, 0xC07BE2FC}      # written by the camera itself whenever it reads its colours
+
+
+def for_the_app(stock):
+    """what only the card brings: it listens for the app's looks (test_look.py), tells the battery level and sends a sharper live picture (test_view.py)"""
+    return {look.ENTRY, *look.LOADED} | {look.RECEIVER + 4 * i for i in range(len(look.RECEIVER_CODE))} | {look.BATTERY + 4 * i for i in range(4)} | set(view.numbers(stock, 1))
+
+
 def shell(stock, files):
-    sh = Shell(bytes(stock.b), {"d:\\" + k.replace("/", "\\"): v for k, v in files.items()})
+    sh = Shell(bytes(stock.b), {**CUBES, **{"d:\\" + k.replace("/", "\\"): v for k, v in files.items()}})
     sh.stubs["ver"] = lambda av: None
     return sh
 
@@ -23,6 +36,13 @@ def shell(stock, files):
 def run_card(stock, files):
     """run autoexec.ash in the camera's own shell and return the shell"""
     return shell(stock, files).boot()
+
+
+def complaints(sh):
+    """what the shell did not like; that no look was chosen yet is all right"""
+    text = "".join(sh.console).replace("-ambsh: d:\\h3b\\look.ash: command not found!\n", "")
+    said = {s for k, s in sh.log if k == "parser" and not s.startswith("Z:\\A5S_CC_3d_color_0_")}      # those are names of files that it reads
+    return [w for w in ("Usage", "not found") if w in text] + sorted(said - {"ok", "cannot load file 'd:\\h3b\\look.ash'!"})
 
 
 def commands(sh):
@@ -102,7 +122,7 @@ class Card(unittest.TestCase):
         new = P.apply(P.Image(self.stock.b), self.changes)
         self.sh.cpu.ww(0xC0616870, self.stock.bytes(0xC0616870, 4)[0])
         diff = [a for a in image_differences(self.sh, bytes(new.b)) if not self.shell_state(a)]
-        self.assertEqual(diff, [])
+        self.assertEqual({a & ~3 for a in diff} - for_the_app(self.stock) - OWN_NOTES, set())
 
     @staticmethod
     def shell_state(a):
@@ -115,10 +135,7 @@ class Card(unittest.TestCase):
                 self.assertEqual(self.sh.cpu.mem(p.live, len(p.data)), p.data, p.note)
 
     def test_no_complaints_from_the_camera(self):
-        text = "".join(self.sh.console)
-        self.assertNotIn("Usage", text)
-        self.assertNotIn("not found", text)
-        self.assertEqual({s for k, s in self.sh.log if k == "parser"}, {"ok"})
+        self.assertEqual(complaints(self.sh), [])
 
     def test_the_mode_is_left_alone(self):
         """a recording loads the new values by itself; only the night photos need another mode"""
@@ -191,14 +208,13 @@ class Compare(unittest.TestCase):
 
     def test_no_complaints(self):
         for sh in (self.first, self.second):
-            self.assertNotIn("Usage", "".join(sh.console))
-            self.assertNotIn("not found", "".join(sh.console))
-            self.assertEqual({s for k, s in sh.log if k == "parser"}, {"ok"})
+            self.assertEqual(complaints(sh), [])
 
     def test_the_first_start_changes_nothing(self):
         self.assertEqual(self.files["autoexec.ash"].split(b"\n")[1], b"# profile compare")
         self.assertEqual(self.first.effects, [])
         self.assertEqual([a for a in image_differences(self.first, bytes(self.stock.b)) if not Card.shell_state(a)], [])
+        self.assertNotIn("d:\\h3b\\live.ash", commands(self.first))
 
     def test_the_second_start_is_the_standard_profile(self):
         self.assertEqual(bytes(self.first.files["d:\\autoexec.ash"]), self.std)
@@ -229,10 +245,7 @@ class Profiles(unittest.TestCase):
         profile = next(p for p in json.loads(files["h3b/profiles.json"]) if p["id"] == ident)
         files["autoexec.ash"] = files["h3b/%s.ash" % ident]
         sh = run_card(stock, files)
-        text = "".join(sh.console)
-        self.assertNotIn("Usage", text)
-        self.assertNotIn("not found", text)
-        self.assertEqual({s for k, s in sh.log if k == "parser"}, {"ok"})
+        self.assertEqual(complaints(sh), [])
         log = sh.files["d:\\h3b\\log.txt"].decode().split("\n")
         self.assertIn("profile " + ident, log)
         for text, value in profile["check"].items():
@@ -241,7 +254,7 @@ class Profiles(unittest.TestCase):
         return sh
 
     def test_names(self):
-        self.assertEqual([p["id"] for p in json.loads(build.card_files({}, {})["h3b/profiles.json"])], ["std", "clean", "crisp", "max", "night2", "night8", "wide", "compare"])
+        self.assertEqual([p["id"] for p in json.loads(build.card_files({}, {})["h3b/profiles.json"])], ["std", "clean", "crisp", "max", "night2", "night8", "plain", "wide", "compare"])
 
     def test_clean(self): self.run_profile("clean")
     def test_crisp(self): self.run_profile("crisp")
@@ -251,6 +264,24 @@ class Profiles(unittest.TestCase):
     def test_night8(self): self.assertIn("t ia2 -ae still_exp 200 1 0", commands(self.run_profile("night8")))
 
     def test_wide(self): self.assertIn("t ia2 -warp 1", commands(self.run_profile("wide")))
+
+    def test_plain(self):
+        """nothing is changed but what listens for the app and the battery level: the live picture stays as it was until the app has tried another"""
+        stock = build.stock_firmware()[1]
+        diff = [a for a in image_differences(self.run_profile("plain"), bytes(stock.b)) if not Card.shell_state(a)]
+        self.assertEqual({a & ~3 for a in diff} - OWN_NOTES, for_the_app(stock) - set(view.numbers(stock, 1)))
+
+    def test_looks_do_not_interfere(self):
+        """no profile changes a place that belongs to the app's looks"""
+        files = build.card_files({}, {})
+        places = lambda names: {int(x.split()[1], 16) & ~3 for n in names for x in files[n].decode().splitlines() if x.startswith("write")}
+        looks = places(["h3b/live.ash", "h3b/own.ash", "h3b/stock.ash"]) | {int(x.split()[2], 16) & ~3 for x in files["h3b/fine.txt"].decode().splitlines() if " write" in x}
+        views = [places([f"h3b/view{n}.ash"]) for n in range(3)]
+        self.assertEqual(views[0], views[1])
+        self.assertEqual(views[0], views[2])
+        others = places([n for n in files if n.endswith(".ash") and n.split("/")[-1] not in ("live.ash", "own.ash", "stock.ash", "view0.ash", "view1.ash", "view2.ash")])
+        self.assertGreater(min(len(looks), len(others), len(views[0])), 40)
+        self.assertFalse(looks & others or looks & views[0] or others & views[0])
 
 
 if __name__ == "__main__":

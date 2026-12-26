@@ -4,246 +4,270 @@
 <meta charset="utf-8">
 <title>HERO3 遙控</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#dbe1e2">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171b1d">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="HERO3">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <style>
 :root {
-  --shell: #dbe1e2; --panel: #f4f7f7; --press: #cdd5d6; --ink: #1a2022; --quiet: #535e62; --line: #c3cbcd;
-  --lcd: #c8d1c4; --lcd-ink: #17211b; --lcd-edge: #98a396; --rec: #d3281d; --link: #1560b8; --on: #17211b; --on-ink: #f4f7f7;
-  --metal-1: #fbfcfc; --metal-2: #b6bfc2; --shade: rgb(12 18 20 / .5);
+  --ink: #fff; --quiet: #9a9da1; --panel: #26282b; --press: #3a3d41; --line: #26282b; --edge: #45484c; --red: #ff4a3d; --shutter: #ff3b30;
   --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --shell: #171b1d; --panel: #22282a; --press: #31393c; --ink: #e6ebeb; --quiet: #9eaaad; --line: #353d40;
-    --lcd: #26302b; --lcd-ink: #cfe0d1; --lcd-edge: #0d1110; --rec: #ff5a4b; --link: #7cb6ff; --on: #cfe0d1; --on-ink: #17211b;
-    --metal-1: #596368; --metal-2: #2b3235; --shade: rgb(0 0 0 / .62);
-  }
+  color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
-html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
-body { height: 100dvh; background: var(--shell); color: var(--ink); font: 400 1rem/1.5 var(--font); overscroll-behavior: none; }
+html { background: #000; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+body { height: 100dvh; background: #000; color: var(--ink); font: 400 1rem/1.5 var(--font); overscroll-behavior: none; }
 button, input, select { font: inherit; color: inherit; }
 input, select { font-size: 16px; }
 button { border: 0; background: none; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; text-align: inherit; }
-button:disabled { cursor: default; opacity: .42; }
-:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+button:disabled { cursor: default; opacity: .4; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 h2 { font-size: 1.375rem; font-weight: 600; line-height: 1.3; }
 h3 { font-size: 1rem; font-weight: 600; }
 [hidden] { display: none !important; }
+small, p { text-wrap: pretty; }
 svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* frame */
 #app { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .page { overflow-y: auto; overscroll-behavior: contain; }
-#tabs { display: flex; background: var(--panel); border-top: 1px solid var(--line); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-#tabs button { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 8px 0 7px; font-size: .75rem; color: var(--quiet); }
-#tabs button[aria-current] { color: var(--ink); font-weight: 600; }
-#tabs button:active { background: var(--press); }
+#tabs { display: flex; border-top: 1px solid var(--line); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#tabs button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 4px; height: 58px; font-size: .75rem; line-height: 1.3; color: var(--quiet); }
+#tabs svg { height: 23px; width: auto; display: block; }
+#tabs button[aria-current] { color: var(--red); }
+#tabs button:active { color: var(--ink); }
 
-/* what the lens sees */
-#shoot { display: flex; flex-direction: column; min-height: 100%; }
-#view { position: relative; container-type: size; background: #000; color: #dfe6e6; aspect-ratio: 4 / 3; max-height: max(168px, calc(100dvh - 464px)); width: 100%; overflow: hidden; margin-top: env(safe-area-inset-top); flex: none; }
-#view video, #view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-#viewtext { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 14px 52px; font-size: .9375rem; line-height: 1.5; color: #b3bebf; }
-#lines { position: absolute; inset: 0; margin: auto; width: min(100cqw, 100cqh * var(--shape, 1.7778)); aspect-ratio: var(--shape, 1.7778); pointer-events: none; opacity: .5;
+/* the shooting page, from top to bottom: what the camera has left, the picture, the mode, its settings, the shutter */
+#shoot:not([hidden]) { display: flex; flex-direction: column; min-height: 100%; overflow: hidden auto; scrollbar-width: none; }
+#top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; min-height: 44px; padding: env(safe-area-inset-top) 14px 0; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+#top b { font-weight: 600; }
+#top > :first-child { display: flex; align-items: center; gap: 7px; }
+#top > :last-child { text-align: right; color: var(--quiet); }
+.bat { width: 27px; height: 14px; flex: none; }
+.empty .bat { animation: blink 1s steps(2, jump-none) infinite; }
+#view { flex: none; position: relative; container-type: size; width: 100%; height: min(calc(100vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 450px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); overflow: hidden; color: #dfe1e4; }
+#view > :is(video, img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#viewtext { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 14px 32px; font-size: .9375rem; color: var(--quiet); }
+#viewtext:empty { display: none; }
+#lines { position: absolute; inset: 0; margin: auto; width: min(100cqw, 100cqh * var(--shape, 1.3333)); aspect-ratio: var(--shape, 1.3333); pointer-events: none; opacity: .5;
   background: linear-gradient(90deg, transparent calc(100% / 3 - .5px), #fff 0 calc(100% / 3 + .5px), transparent 0 calc(200% / 3 - .5px), #fff 0 calc(200% / 3 + .5px), transparent 0), linear-gradient(transparent calc(100% / 3 - .5px), #fff 0 calc(100% / 3 + .5px), transparent 0 calc(200% / 3 - .5px), #fff 0 calc(200% / 3 + .5px), transparent 0); }
-#over { position: absolute; right: 4px; top: 4px; display: grid; gap: 2px; }
-#over button { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 0 3px rgb(0 0 0 / .8)); }
-#over button[aria-pressed=false] { opacity: .55; }
+#view { --aside: max(0px, (100cqw - 100cqh * var(--shape, 1.3333)) / 2); --above: max(0px, (100cqh - 100cqw / var(--shape, 1.3333)) / 2); }
+#tags { position: absolute; left: calc(10px + var(--aside)); bottom: calc(9px + var(--above)); display: flex; gap: 6px; pointer-events: none; }
+#tags i { font-style: normal; font-size: .75rem; line-height: 1.6; padding: 0 7px; border-radius: 4px; background: rgb(0 0 0 / .62); color: #fff; }
 .flash::after { content: ""; position: absolute; inset: 0; background: #fff; animation: flash .28s ease-out both; }
 @keyframes flash { to { opacity: 0; } }
-.clock { display: grid; justify-items: center; gap: 12px; color: #f2f5f5; }
-.clock > span { display: flex; align-items: center; gap: 12px; }
-.clock .seg { height: clamp(44px, 32cqh, 120px); }
-.clock .led { width: 16px; height: 16px; margin: 0; }
-
-/* the camera's own little screen, except that this one can be touched */
-#lcd { margin: 12px 12px 0; background: var(--lcd); color: var(--lcd-ink); border-radius: 8px; box-shadow: inset 0 2px 5px rgb(10 20 14 / .32), inset 0 0 0 1px var(--lcd-edge), 0 1px 0 rgb(255 255 255 / .35); padding: 7px; flex: none; }
-.row { display: flex; align-items: stretch; gap: 5px; }
-.row + .row { margin-top: 5px; }
-.cell { display: grid; justify-items: start; align-content: end; gap: 5px; padding: 6px 9px; border-radius: 5px; min-height: 48px; font-size: .8125rem; line-height: 1.2; white-space: nowrap; }
-button.cell { background: color-mix(in srgb, var(--lcd-ink) 9%, transparent); }
-button.cell:active { background: color-mix(in srgb, var(--lcd-ink) 24%, transparent); }
-.cell.wide { flex: 1; min-width: 0; }
-.cell .big { display: flex; align-items: flex-end; gap: 3px; font-weight: 700; font-size: 1rem; line-height: 1; min-height: 18px; }
-.cell.side { display: flex; align-items: center; gap: 6px; }
-.seg { display: block; height: 42px; fill: currentColor; overflow: visible; }
-.seg.mid { height: 30px; }
-.seg.low { height: 18px; }
-.seg .off { opacity: .07; }
-.mute #lcd .big { opacity: .35; }
-.wait .big { animation: blink .5s steps(2, jump-none) infinite; }
-.lcdicon { width: 34px; height: 30px; fill: currentColor; }
-.bat { width: 34px; height: 18px; fill: currentColor; }
-.empty .bat { animation: blink 1s steps(2, jump-none) infinite; }
-.led { width: 11px; height: 11px; border-radius: 50%; background: var(--rec); align-self: center; margin-right: 3px; animation: blink 1s steps(2, jump-none) infinite; }
+.clock { display: grid; justify-items: center; gap: 6px; }
+.clock b { display: flex; align-items: center; gap: .24em; font-size: clamp(3rem, 30cqh, 7rem); line-height: 1.1; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+.clock i { width: .25em; height: .25em; border-radius: 50%; background: var(--shutter); animation: blink 1s steps(2, jump-none) infinite; }
 @keyframes blink { to { opacity: .12; } }
-.tag { border: 1.5px solid currentColor; border-radius: 3px; padding: 0 4px; font-size: .75rem; font-weight: 700; line-height: 1.35; }
-
-/* thumb area: like every phone's camera, so nobody has to learn it */
-#setups { display: flex; gap: 7px; overflow-x: auto; padding: 10px 12px 0; scrollbar-width: none; flex: none; }
-#setups::-webkit-scrollbar { display: none; }
-#setups button { flex: none; background: var(--panel); border-radius: 9px; padding: 7px 13px 8px; line-height: 1.3; }
-#setups button:active { background: var(--press); }
-#setups button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--on); }
-#setups small { display: block; font-size: .8125rem; color: var(--quiet); }
-#fire { flex: 1; min-height: 118px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 10px 12px; }
-#shutter { width: 92px; height: 92px; border-radius: 50%; background: linear-gradient(var(--metal-1), var(--metal-2)); box-shadow: 0 0 0 5px color-mix(in srgb, var(--metal-2) 55%, var(--shell)), 0 3px 8px rgb(0 0 0 / .28), inset 0 1px 0 rgb(255 255 255 / .5); display: grid; place-items: center; transition: transform .12s ease-out; }
-#shutter:active { transform: scale(.94); }
-#shutter i { width: 38px; height: 38px; border-radius: 50%; border: 7px solid var(--rec); transition: border-radius .16s ease-out, width .16s ease-out, height .16s ease-out, border-width .16s ease-out, background-color .16s ease-out; }
-:is(.recording, .counting) #shutter i { border-radius: 7px; width: 34px; height: 34px; border-width: 17px; background-color: var(--rec); }
-#last, #delay { width: 58px; height: 58px; display: grid; place-items: center; background: var(--panel); position: relative; overflow: hidden; }
-#last { border-radius: 12px; }
-#last img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-#delay { border-radius: 50%; }
-#delay b { font-size: 1.125rem; line-height: 1; font-weight: 700; }
-#delay small { font-size: .75rem; line-height: 1; }
-#delay[aria-pressed=true] { background: var(--on); color: var(--on-ink); align-content: center; gap: 3px; }
-:is(#last, #delay):active { filter: brightness(.88); }
-#modes { display: flex; margin: 0 12px 12px; background: var(--panel); border-radius: 12px; padding: 3px; flex: none; }
-#modes:empty, #setups:empty { display: none; }
-#modes button { flex: 1; text-align: center; padding: 9px 0; border-radius: 9px; font-size: 1rem; }
-#modes button[aria-pressed=true] { background: var(--on); color: var(--on-ink); font-weight: 600; }
-#modes button:active { background: var(--press); }
-#modes button[aria-pressed=true]:active { background: var(--on); }
-
-#count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff; filter: drop-shadow(0 0 10px rgb(0 0 0 / .85)); }
+#count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff; font-size: 62cqh; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgb(0 0 0 / .8); }
 #count:empty { display: none; }
-#count .seg { height: 60cqh; }
-#count .seg .off { opacity: 0; }
-#leave { position: absolute; left: 10px; top: 10px; padding: 8px 13px; border-radius: 8px; background: rgb(12 15 16 / .72); color: #fff; font-size: .875rem; text-decoration: none; }
+#leave { position: absolute; left: calc(10px + var(--aside)); top: calc(10px + var(--above)); padding: 7px 12px; border-radius: 8px; background: rgb(0 0 0 / .7); color: #fff; font-size: .875rem; text-decoration: none; }
+
+#modes { flex: none; display: flex; padding: 0 14px; }
+#modes:empty { display: none; }
+#modes button { flex: 1; position: relative; height: 46px; text-align: center; color: var(--quiet); }
+#modes button[aria-pressed=true] { color: var(--ink); font-weight: 600; }
+#modes button[aria-pressed=true]::after { content: ""; position: absolute; left: calc(50% - 15px); bottom: 4px; width: 30px; height: 3px; border-radius: 1px; background: var(--red); }
+#modes button:active { color: var(--ink); }
+
+/* a taller phone gives its room to these two rows: they grow, and so does the space between them */
+#middle { flex: 1 1 196px; min-height: 196px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); container-type: size; }
+#middle > * { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+#middle > .away { visibility: hidden; }
+#cells { display: flex; margin: 0 14px; background: var(--panel); border-radius: 8px; flex: 0 0 max(86px, 38cqh); max-height: 150px; }
+.cell { flex: 1; min-width: 0; display: grid; align-content: center; justify-items: center; gap: 3px; border-radius: 8px; white-space: nowrap; }
+.cell + .cell { box-shadow: -1px 0 0 -0px var(--edge); border-radius: 0 8px 8px 0; }
+.cell:not(:first-child, :last-child) { border-radius: 0; }
+.cell b { font-size: clamp(2rem, 13cqh, 2.875rem); line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cell b small { font-size: .5em; font-weight: 600; margin-left: .1em; }
+.cell > small { font-size: .8125rem; line-height: 1.3; color: var(--quiet); }
+button.cell:active { background-color: var(--press); }
+.mute #cells b { opacity: .4; }
+.wait b, .wait svg { animation: blink .5s steps(2, jump-none) infinite; }
+#keys { display: flex; padding: 0 8px; flex: 0 0 max(58px, 24cqh); max-height: 92px; }
+#keys button { flex: 1; display: grid; align-content: center; justify-items: center; gap: 5px; font-size: .8125rem; line-height: 1.3; color: var(--ink); border-radius: 8px; }
+#keys svg { width: 26px; height: 26px; }
+#keys button[aria-pressed=true] { color: var(--red); }
+#keys button:active { background: var(--panel); }
+.offline { margin: 0 14px; }
+.offline p { color: var(--quiet); }
+
+/* the looks take the place of those two rows */
+.strip { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; padding: 5px 16px; scrollbar-width: none; flex: none; }
+.strip::-webkit-scrollbar { display: none; }
+.strip button { flex: none; text-align: center; font-size: .8125rem; line-height: 1.75; color: var(--quiet); }
+.strip canvas { display: block; height: clamp(54px, 25cqh, 84px); aspect-ratio: 3 / 2; border-radius: 6px; background: var(--panel); }
+.strip button[aria-checked=true] { color: var(--ink); font-weight: 600; }
+.strip button[aria-checked=true] canvas { box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--red); }
+.strip button:active canvas { opacity: .7; }
+.knob { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) 2.6em; align-items: center; gap: 12px; padding: 0 14px; }
+.knob button { min-height: 44px; }
+.knob .which { display: flex; align-items: center; gap: 4px; min-width: 5.6em; font-weight: 600; white-space: nowrap; }
+.knob .which svg { width: 17px; height: 17px; }
+.knob .value { text-align: right; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.knob.moved .value { color: var(--ink); font-weight: 600; }
+.knob input { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; --track: linear-gradient(var(--edge), var(--edge)); }
+.knob input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
+.knob input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+.knob input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 28px; margin-top: -12px; border-radius: 5px; border: 0; background: #fff; box-shadow: 0 0 0 3px #000; }
+.knob input::-moz-range-thumb { width: 16px; height: 28px; border-radius: 5px; border: 0; background: #fff; box-shadow: 0 0 0 3px #000; }
+.knob input:not([min="0"]) { --track: linear-gradient(90deg, var(--edge) calc(50% - 1px), var(--quiet) 0 calc(50% + 1px), var(--edge) 0); }
+.knob input.colour { --track: linear-gradient(90deg, #7d8184, #8d8a92 30%, #a5637c 60%, #d3245f); }
+.knob input.warm { --track: linear-gradient(90deg, #4f8fd6, #9ba1a5 50%, #e2952f); }
+.knob input.tint { --track: linear-gradient(90deg, #4fa35c, #9ba1a5 50%, #c659b4); }
+.applying { flex: none; display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.applying p { flex: 1; min-width: 0; font-size: .8125rem; line-height: 1.4; color: var(--quiet); }
+.applying .btn { min-height: 42px; padding: 0 16px; background-image: linear-gradient(90deg, rgb(120 124 128 / .55) var(--done, 0%), transparent 0); }
+
+#fire { flex: none; min-height: 104px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 6px 14px 12px; }
+#shutter { width: 84px; height: 84px; border-radius: 50%; border: 4px solid #fff; padding: 4px; display: block; transition: transform .12s ease-out; }
+#shutter:active { transform: scale(.94); }
+#shutter i { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--shutter); transition: border-radius .16s ease-out, transform .16s ease-out; }
+:is(.recording, .counting) #shutter i { border-radius: 14px; transform: scale(.5); }
 .firing #shutter i { animation: blink .5s steps(2, jump-none) infinite; }
+#last, #tint { width: 60px; height: 60px; display: grid; place-items: center; align-content: center; border-radius: 6px; position: relative; overflow: hidden; }
+#last { background: var(--panel); }
+#last img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#tint { gap: 3px; font-size: .75rem; line-height: 1.3; }
+#tint svg { width: 28px; height: 28px; }
+#tint[aria-pressed=true] { color: var(--red); }
+.recording :is(#last, #tint[aria-pressed=false]) { opacity: .4; }
+#last:active { filter: brightness(.7); }
+#tint:active { background: var(--panel); }
 
 /* lists */
-.sheetpad { padding: calc(18px + env(safe-area-inset-top)) 16px 28px; max-width: 720px; margin: 0 auto; }
-.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; min-height: 44px; }
+.sheetpad { padding: calc(10px + env(safe-area-inset-top)) 16px 28px; max-width: 720px; margin: 0 auto; }
+.head { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; min-height: 48px; }
+.head h2 { flex: 1; }
+.head .back { margin-left: -12px; }
 .set { margin-top: 26px; }
-.set h3 { margin: 0 0 2px; color: var(--quiet); font-weight: 600; }
-.item { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.set h3 { margin: 0 0 2px; color: var(--quiet); font-weight: 600; font-size: .9375rem; }
+.item { width: 100%; display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .item > span { flex: 1; min-width: 0; }
 .item small { display: block; color: var(--quiet); font-size: .875rem; line-height: 1.45; }
 .item b { font-weight: 600; text-align: right; max-width: 45%; }
-button.item:active { background: var(--press); }
-.danger { color: var(--rec); }
-.switch { width: 50px; height: 30px; border-radius: 15px; background: var(--line); position: relative; flex: none; transition: background .16s; }
-.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .35); transition: transform .16s ease-out; }
-[aria-checked=true] .switch { background: var(--on); }
-[aria-checked=true] .switch::after { transform: translateX(20px); background: var(--on-ink); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 10px; background: var(--panel); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.item > .glyph { flex: none; width: 46px; display: grid; place-items: center; }
+.glyph svg { height: 30px; width: auto; }
+.item .yes { color: var(--red); display: flex; align-items: center; gap: 6px; }
+button.item:active { background: var(--panel); }
+.switch { width: 46px; height: 28px; border-radius: 7px; background: var(--edge); position: relative; flex: none; transition: background .14s; }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 22px; border-radius: 5px; background: #fff; transition: transform .14s ease-out; }
+[aria-checked=true] .switch { background: var(--red); }
+[aria-checked=true] .switch::after { transform: translateX(20px); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 8px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); text-decoration: none; }
 .btn:active { background: var(--press); }
-.btn.main { background: var(--on); color: var(--on-ink); box-shadow: none; }
-.btn.main:active { opacity: .8; }
-.btn.bad { background: var(--rec); color: #fff; box-shadow: none; }
-a.btn { color: inherit; text-decoration: none; }
+.btn.main { background-color: #fff; color: #000; box-shadow: none; }
+.btn.main:active { background-color: #c9ccd0; }
+.btn.main:disabled { background-color: var(--panel); color: var(--quiet); opacity: 1; }
 .btn.small { min-height: 42px; padding: 0 14px; }
 .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.about { color: var(--quiet); font-size: .875rem; line-height: 1.45; margin-top: 4px; }
 
 /* album */
 #album:not([hidden]) { display: flex; flex-direction: column; }
 #album .sheetpad { flex: 1 0 auto; width: 100%; }
 #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 3px; margin: 0 -16px; }
-.shot { position: relative; aspect-ratio: 4 / 3; background: var(--press); overflow: hidden; }
-.shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.shot span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 7px 4px; font-size: .75rem; line-height: 1.3; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / .66)); display: flex; justify-content: space-between; align-items: end; }
+.shot { position: relative; aspect-ratio: 4 / 3; background: var(--panel); overflow: hidden; }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .14s ease-out; }
+.shot span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 7px 4px; font-size: .75rem; line-height: 1.3; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / .7)); display: flex; justify-content: space-between; align-items: end; }
 .shot span i { margin-left: auto; }
 .shot span svg { width: 17px; height: 17px; display: block; }
 .shot:active img { opacity: .75; }
 .blank { padding: 48px 12px; text-align: center; color: var(--quiet); }
-
-.shot[aria-pressed]::before { content: ""; position: absolute; left: 7px; top: 7px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: rgb(0 0 0 / .35); box-sizing: border-box; z-index: 1; }
-.shot[aria-pressed=true]::before { background: var(--link) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.500l4 4L18 8'/%3E%3C/svg%3E"); }
+.shot[aria-pressed]::before { content: ""; position: absolute; left: 7px; top: 7px; width: 24px; height: 24px; border-radius: 6px; border: 2px solid #fff; background: rgb(0 0 0 / .35); box-sizing: border-box; z-index: 1; }
+.shot[aria-pressed=true]::before { border-color: var(--red); background: var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E"); }
 .shot[aria-pressed=true] img { transform: scale(.86); border-radius: 6px; }
-.shot img { transition: transform .14s ease-out; }
-.ends { display: flex; align-items: center; gap: 6px; }
-.strip { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--line); }
+.foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: var(--panel); --line: var(--edge); }
 @media (max-width: 480px) { #bulk p { flex-basis: 100%; } #bulk .btn { flex: 1; } }
-.strip p { flex: 1; min-width: 130px; line-height: 1.35; }
-.strip progress { display: block; width: 100%; height: 6px; margin-top: 6px; accent-color: var(--on); }
+.foot p { flex: 1; min-width: 130px; line-height: 1.35; }
+progress { display: block; width: 100%; height: 6px; margin-top: 6px; border: 0; border-radius: 2px; overflow: hidden; background: var(--edge); accent-color: #fff; }
 
 /* things that open */
-dialog { border: 0; padding: 0; color: inherit; background: var(--panel); max-width: none; max-height: none; }
-dialog::backdrop { background: var(--shade); }
-#sheet { scrollbar-width: thin; width: 100%; max-width: 580px; margin: auto auto 0; border-radius: 16px 16px 0 0; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); }
+dialog { border: 0; padding: 0; color: inherit; background: var(--panel); --line: var(--edge); max-width: none; max-height: none; }
+dialog::backdrop { background: rgb(0 0 0 / .66); }
+#sheet { scrollbar-width: thin; width: 100%; max-width: 580px; margin: auto auto 0; border-radius: 8px 8px 0 0; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); }
 #sheet[open] { animation: rise .2s cubic-bezier(.2, .8, .3, 1); }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
 #sheet > p { color: var(--quiet); margin-top: 4px; }
 #sheet > .btns { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); background: var(--panel); margin: 6px 0 calc(-18px - env(safe-area-inset-bottom)); padding: 12px 0 calc(18px + env(safe-area-inset-bottom)); }
-.pick { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--line); }
+:is(#sheet, .foot) :is(.item, .pick):active { background: var(--press); }
+.pick { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
 .pick:active { background: var(--press); }
-.pick span { flex: 1; }
+.pick span { flex: 1; font-variant-numeric: tabular-nums; }
 .pick small { display: block; color: var(--quiet); font-size: .875rem; line-height: 1.45; }
-.pick::after { content: ""; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
-.pick[aria-checked=true]::after { border: 7px solid var(--on); }
-.format { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.format .seg { height: 27px; }
-.format .name { display: flex; align-items: end; gap: 2px; font-weight: 700; line-height: 1; }
-.format .txt { grid-column: 1 / -1; font-size: .875rem; line-height: 1.4; color: var(--quiet); }
-.format .txt b { color: var(--ink); font-weight: 600; }
+.pick svg { color: var(--red); visibility: hidden; stroke-width: 2.6; }
+.pick[aria-checked=true] { font-weight: 600; }
+.pick[aria-checked=true] small { font-weight: 400; }
+.pick[aria-checked=true] svg { visibility: visible; }
+.pick b { font-weight: 400; color: var(--quiet); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { min-width: 46px; min-height: 42px; padding: 0 12px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line); text-align: center; font-weight: 600; }
+.chip { min-width: 46px; min-height: 42px; padding: 0 13px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--edge); text-align: center; font-weight: 600; }
+.chip small { display: block; margin-top: -2px; font-weight: 400; font-size: .75rem; line-height: 1.4; color: var(--quiet); }
 .chip:active { background: var(--press); }
-.chip[aria-pressed=true] { background: var(--on); color: var(--on-ink); box-shadow: none; }
+.chip[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--red); }
+.setups { flex-wrap: nowrap; overflow-x: auto; margin: 12px -18px 4px; padding: 0 18px; scrollbar-width: none; }
+.setups::-webkit-scrollbar { display: none; }
+.setups .chip { flex: none; padding: 6px 13px 7px; text-align: left; }
 .field { margin-top: 18px; }
 .field > span { display: block; margin-bottom: 7px; font-weight: 600; }
-.field input[type=text] { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--shell); }
-#media { width: 100%; height: 100%; background: #0c0f10; color: #e6ebeb; }
+.field input[type=text] { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--edge); background: #000; }
+#media { width: 100%; height: 100%; background: #000; }
 #media[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 #media .bar { display: flex; align-items: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; }
 #media .bar p { flex: 1; line-height: 1.3; font-size: .9375rem; }
-#media .bar small { color: #9eaaad; }
-#media .stage { display: grid; grid-template: 100% / 100%; place-items: center; min-height: 0; }
-#media .stage { position: relative; touch-action: pan-y pinch-zoom; }
+#media .bar small { color: var(--quiet); }
+#media .stage { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; min-height: 0; touch-action: pan-y pinch-zoom; }
 #media .stage > :is(img, video, figure) { max-width: 100%; max-height: 100%; }
 #media .side { position: absolute; top: calc(50% - 32px); width: 48px; height: 64px; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 0 3px rgb(0 0 0 / .9)); }
 #media .side.back { left: 0; }
 #media .side.next { right: 0; }
 #media .tools { padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
-#media .btn { background: #293033; box-shadow: none; color: #e6ebeb; }
-#media .btn:active { background: #3a4347; }
-#media .btn.bad { background: transparent; color: #ff7a6d; }
-#media input[type=range] { width: 100%; accent-color: #cfe0d1; }
-.round { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
-.round:active { background: rgb(127 140 143 / .3); }
-#lost { max-width: 460px; margin: auto; padding: 24px; width: calc(100% - 28px); border-radius: 14px; }
+#media .btn { background: var(--panel); box-shadow: none; }
+#media .btn:active { background: var(--press); }
+#media input[type=range] { width: 100%; accent-color: #fff; }
+.round { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; flex: none; }
+.round:active { background: var(--press); }
+#lost { max-width: 460px; margin: auto; padding: 24px; width: calc(100% - 28px); border-radius: 8px; }
 #lost ol { padding-left: 1.3em; margin: 12px 0 0; display: grid; gap: 8px; }
 #lost p { margin-top: 8px; }
 .busy { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.busy i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+.busy i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--edge); border-top-color: #fff; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
-.more { color: var(--link); min-height: 44px; margin-top: 8px; }
+.more { text-decoration: underline; text-underline-offset: 3px; min-height: 44px; margin-top: 8px; }
 .side svg { display: block; width: min(300px, 100%); margin: 14px auto 0; }
-.side .ring { fill: none; stroke: var(--link); stroke-width: 2.5; transform-origin: 163px 97px; animation: ring 1.6s ease-out infinite; }
+.side .ring { fill: none; stroke: var(--red); stroke-width: 2.5; transform-origin: 163px 97px; animation: ring 1.6s ease-out infinite; }
 @keyframes ring { from { transform: scale(.55); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
-#toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 11px 18px; border-radius: 10px; max-width: min(92vw, 480px); width: max-content; line-height: 1.4; transition: opacity .16s, transform .16s ease-out; z-index: 9; pointer-events: none; }
-#toast:empty { opacity: 0; transform: translate(-50%, 8px); }
+#toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #fff; color: #000; padding: 11px 18px; border-radius: 8px; max-width: min(92vw, 480px); width: max-content; line-height: 1.4; transition: opacity .16s, transform .16s ease-out; z-index: 9; pointer-events: none; }
+@media (max-width: 899px) and (orientation: portrait) { body:has(#shoot:not([hidden])) > #toast { top: calc(56px + env(safe-area-inset-top)); bottom: auto; } }      /* not over the shutter */
+@media (max-height: 560px) { #toast { bottom: 18px; } }
+#toast:empty { opacity: 0; transform: translate(-50%, 8px); transition: none; }
 .job { padding: 14px 0; border-bottom: 1px solid var(--line); }
-.job progress { width: 100%; height: 6px; accent-color: var(--on); display: block; margin: 8px 0 4px; }
+.job progress { margin: 8px 0 4px; }
 #media .two { grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 10px; align-items: center; }
 #media .two video { width: 100%; max-height: 74dvh; background: #000; display: block; }
-#media figcaption { text-align: center; padding-top: 6px; color: #9eaaad; font-size: .875rem; }
+#media figcaption { text-align: center; padding-top: 6px; color: var(--quiet); font-size: .875rem; }
 
 @media (hover: hover) and (pointer: fine) {
-  button.cell:hover { background: color-mix(in srgb, var(--lcd-ink) 9%, transparent); }
-  .item:is(button):hover, .pick:hover, #tabs button:hover { background: color-mix(in srgb, var(--press) 45%, transparent); }
-  .btn:hover, #setups button:hover { box-shadow: inset 0 0 0 1px var(--quiet); }
-  .btn.main:hover, .btn.bad:hover { filter: brightness(1.12); box-shadow: none; }
+  button.item:hover, .pick:hover, button.cell:hover, #keys button:hover, .round:hover { background-color: rgb(127 132 138 / .2); }
+  :is(#tabs, #modes) button:hover { color: var(--ink); }
+  #tabs button[aria-current]:hover { color: var(--red); }
+  .btn:hover, .chip:hover { box-shadow: inset 0 0 0 1px var(--quiet); }
+  .chip[aria-pressed=true]:hover { box-shadow: inset 0 0 0 2px var(--red); }
+  .btn.main:hover { box-shadow: none; filter: brightness(.9); }
 }
+@media (max-height: 680px) and (max-width: 899px) and (orientation: portrait) { #top { min-height: 38px; } #modes button { height: 42px; } #fire { min-height: 90px; padding-bottom: 8px; } #shutter { width: 74px; height: 74px; } #tabs button { height: 52px; } #view { height: min(calc(100vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 420px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); } }
+/* a window on the PC: the camera on the left, everything else next to it */
 @media (min-width: 900px) and (min-height: 561px) {
-  #app { grid-template: minmax(0, 1fr) / minmax(440px, 46%) minmax(0, 1fr); }
-  #shoot { display: flex !important; }
-  #left { grid-column: 1; border-right: 1px solid var(--line); overflow-y: auto; }
+  #app { grid-template: minmax(0, 1fr) / minmax(420px, 44%) minmax(0, 1fr); }
+  #left { grid-column: 1; border-right: 1px solid var(--line); min-height: 0; display: grid; }
   #right { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
-  #view { max-height: max(168px, calc(100dvh - 420px)); }
+  #view { height: min(calc(44vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 392px))); }
   #tabs { order: -1; border-top: 0; border-bottom: 1px solid var(--line); justify-content: center; }
-  #tabs button { flex: none; width: 104px; }
-  #tabs button[data-tab=shoot] { display: none; }
-  #sheet { margin: auto; border-radius: 14px; }
+  #tabs button { flex: none; width: 108px; }
+  .head .back { display: none; }
+  #sheet { margin: auto; border-radius: 8px; }
   #toast { bottom: 28px; }
 }
 @media (max-width: 700px) { #media .two { grid-template: 1fr 1fr / 1fr; } #media .two video { max-height: 36dvh; } }
@@ -252,36 +276,30 @@ dialog::backdrop { background: var(--shade); }
   #left > *, #right > .page { grid-row: 1; grid-column: 1; }
   #tabs { grid-row: 2; }
 }
-@media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) { #setups { display: none; } #fire { min-height: 104px; } #shutter { width: 80px; height: 80px; } #view { max-height: max(168px, calc(100dvh - 388px)); } }
-/* a phone held sideways: the picture is the page, everything else sits at its edge */
+/* a phone held sideways: the picture on the left, everything else in one column next to it */
 @media (orientation: landscape) and (max-height: 560px) {
   #app { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); }
   #tabs { grid-area: 1 / 1; flex-direction: column; justify-content: center; border: 0; border-right: 1px solid var(--line); padding: 0 0 0 env(safe-area-inset-left); }
-  #tabs button { flex: none; width: 58px; padding: 11px 0; }
+  #tabs button { flex: none; width: 62px; height: 66px; }
   #left > *, #right > .page { grid-area: 1 / 2; }
-  #shoot:not([hidden]) { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 176px; min-height: 0; height: 100%; overflow: hidden; padding-right: env(safe-area-inset-right); }
-  #view { grid-area: 1 / 1 / -1 / 2; margin: 0; max-height: none; height: 100%; aspect-ratio: auto; }
-  #view video, #view img { object-position: top; }
-  #lines { bottom: auto; }
-  #viewtext { padding-bottom: 60px; }
-  #lcd { position: relative; z-index: 1; grid-area: 1 / 1 / -1 / 2; align-self: end; justify-self: center; display: flex; gap: 4px; margin: 0 8px 6px; padding: 4px; max-width: calc(100% - 16px); overflow: hidden; background: color-mix(in srgb, var(--lcd) 88%, transparent); box-shadow: inset 0 0 0 1px var(--lcd-edge); }
-  #lcd .row { margin: 0; gap: 4px; }
-  #lcd .kind { display: none; }
-  #lcd .cell { min-height: 44px; padding: 4px 8px; gap: 3px; font-size: .75rem; }
-  #lcd .seg { height: 24px; }
-  #lcd .seg.low { height: 16px; }
-  #lcd .lcdicon { width: 26px; height: 22px; }
-  #setups { display: none; }
-  #modes { grid-area: 1 / 2; display: grid; grid-template-columns: 1fr 1fr; margin: 8px 8px 0; }
-  #modes button { padding: 8px 0; }
-  #fire { grid-area: 2 / 2; min-height: 0; grid-template: minmax(0, 1fr) auto / 1fr 1fr; padding: 0 12px 10px; }
-  #shutter { grid-area: 1 / 1 / 2 / 3; width: min(92px, 26dvh); height: min(92px, 26dvh); }
-  #last { grid-area: 2 / 1; }
-  #delay { grid-area: 2 / 2; }
-  #last, #delay { width: 50px; height: 50px; }
+  #shoot:not([hidden]) { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 38%); min-height: 0; height: 100%; padding-right: env(safe-area-inset-right); }
+  #view { grid-area: 1 / 1 / -1 / 2; height: 100%; }
+  #top { grid-area: 1 / 2; min-height: 34px; padding: 4px 12px 0; font-size: .8125rem; }
+  #modes { grid-area: 2 / 2; padding: 0 6px; }
+  #modes button { height: 36px; font-size: .9375rem; }
+  #modes button[aria-pressed=true]::after { bottom: 1px; }
+  #middle { grid-area: 3 / 2; min-height: 0; }
+  #cells { margin: 0 10px; flex-basis: max(62px, 34cqh); }
+  .cell b { font-size: 1.625rem; }
+  #keys { flex-basis: 50px; padding: 0 4px; }
+  .strip { padding: 5px 12px; } .strip canvas { height: 46px; } .strip button { font-size: .75rem; line-height: 1.5; }
+  .knob, .applying { padding: 0 10px; } .knob button, .knob input { min-height: 38px; height: 38px; } .applying .btn { min-height: 36px; padding: 0 12px; font-size: .875rem; }
+  #fire { grid-area: 4 / 2; min-height: 0; padding: 2px 10px 8px; }
+  #shutter { width: min(72px, 21dvh); height: min(72px, 21dvh); }
+  #last, #tint { width: 52px; height: 52px; }
   #sheet { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(460px, 100%); border-radius: 0; }
   #sheet[open] { animation-name: slide; }
-  .sheetpad { padding-top: 10px; }
+  .sheetpad { padding-top: 6px; }
   #media[open] { grid-template: minmax(0, 1fr) / 132px minmax(0, 1fr) 132px; }
   #media .bar { flex-direction: column; align-items: flex-start; }
   #media .bar p { flex: none; overflow-wrap: anywhere; }
@@ -289,22 +307,23 @@ dialog::backdrop { background: var(--shade); }
   #media .tools .btn { width: 100%; padding: 0 8px; }
 }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; } .led, .wait .big, .empty .bat { animation: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; } .clock i, .wait b, .wait svg, .empty .bat { animation: none; } }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="left">
     <main id="shoot" class="page">
-      <section id="view" aria-label="即時畫面"><i id="lines" hidden></i><div id="viewtext"></div><div id="count" aria-live="assertive"></div><div id="over"><button id="eye" aria-label="即時畫面"></button><button id="thirds" aria-label="構圖格線"></button></div></section>
-      <section id="lcd" aria-label="相機目前的設定"></section>
-      <section id="setups" aria-label="一鍵設定"></section>
-      <section id="fire"><button id="last" aria-label="看最後拍的"></button><button id="shutter" aria-label="開始錄影" disabled><i></i></button><button id="delay" aria-label="倒數自拍"></button></section>
+      <header id="top"></header>
+      <section id="view" aria-label="即時畫面"><i id="lines" hidden></i><div id="viewtext"></div><div id="tags"></div><div id="count" aria-live="assertive"></div></section>
       <section id="modes" aria-label="拍攝模式"></section>
+      <section id="middle"><div id="usual"><div id="cells"></div><div id="keys"></div></div><div id="tones" class="away" aria-label="濾鏡和調色"></div></section>
+      <section id="fire"><button id="last" aria-label="相簿，最後拍的"></button><button id="shutter" aria-label="開始錄影" disabled><i></i></button><button id="tint" aria-pressed="false"></button></section>
     </main>
   </div>
   <div id="right">
-    <section id="album" class="page" hidden><div class="sheetpad"><div class="head"><h2>相簿</h2><span class="ends"><button class="btn small" id="pick" hidden></button><button class="round" id="reload" aria-label="重新讀取"></button></span></div><div class="chips" id="filter"></div><p id="albumtext" class="blank"></p><div id="grid" style="margin-top:14px"></div></div><div id="bulk" class="strip" hidden></div><div id="saving" class="strip" role="status" hidden></div></section>
+    <section id="album" class="page" hidden><div class="sheetpad"><div class="head"><button class="round back" id="leavealbum" aria-label="回到拍攝"></button><h2>相簿</h2><button class="btn small" id="pick" hidden></button><button class="round" id="reload" aria-label="重新讀取"></button></div><div class="chips" id="filter"></div><p id="albumtext" class="blank"></p><div id="grid" style="margin-top:14px"></div></div><div id="bulk" class="foot" hidden></div><div id="saving" class="foot" role="status" hidden></div></section>
+    <section id="cameras" class="page" hidden><div class="sheetpad" id="camlist"></div></section>
     <section id="settings" class="page" hidden><div class="sheetpad" id="setlist"></div></section>
     <section id="post" class="page" hidden><div class="sheetpad" id="postlist"></div></section>
     <nav id="tabs" aria-label="主選單"></nav>
@@ -342,8 +361,14 @@ const btns = (...all) => el('div', { class: 'btns' }, ...all);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const store = { get: k => { try { return localStorage.getItem('h3b.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('h3b.' + k, v); } catch { } } };
 const WIDE = matchMedia('(min-width: 900px) and (min-height: 561px)');
+const BUBBLE = $('#toast');
 let toastTimer;
-function toast(text) { $('#toast').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').textContent = '', 1800 + text.length * 90); }
+function toast(text) {      /* inside the dialog that is open: anywhere else it would be behind it */
+  bubbleTo();
+  BUBBLE.textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => BUBBLE.textContent = '', 1800 + text.length * 90);
+}
+const bubbleTo = () => { const home = ['#lost', '#sheet', '#media'].map(d => $(d)).find(d => d.open) || document.body; if (BUBBLE.parentNode !== home) home.append(BUBBLE); };
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', bubbleTo);
 
 const ICONS = {
   video: 'M3 7.5A1.5 1.5 0 0 1 4.5 6h9A1.5 1.5 0 0 1 15 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 16.5zM15 10.5l6-3.5v10l-6-3.5z',
@@ -351,45 +376,36 @@ const ICONS = {
   burst: 'M8 9h12v11H8zM5.5 16.5V6.5H17M3 13.5V4h11',
   lapse: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2.5',
   album: 'M3 5h8v6H3zM13 5h8v6h-8zM3 13h8v6H3zM13 13h8v6h-8z',
-  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   wand: 'M4 20 15 9M17.5 3v4M15.5 5h4M20 11v3M18.5 12.5h3M9 3v3M7.5 4.5h3',
-  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  noeye: 'M4 4l16 16M9.8 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.7M6.3 7.5C3.9 9.2 2.5 12 2.5 12S6 18.5 12 18.5c1.5 0 2.8-.4 4-1',
-  lines: 'M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16', later: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M9.5 2.5h5M18.5 5.5l1.5 1.5', back: 'M14.5 5l-7 7 7 7', next: 'M9.5 5l7 7-7 7', check: 'M5 12.5l4.5 4.5L19 7.5', share: 'M12 15V4M7.5 8 12 3.5 16.5 8M5 13v6.5h14V13', play: 'M7 4.5v15l12-7.5z',
+  look: 'M12 3.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM8 10.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM16 10.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+  spot: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', flip: 'M8 4v16M4.5 16.5 8 20l3.5-3.5M16 20V4M12.5 7.5 16 4l3.5 3.5',
+  dots: 'M5 12.9a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8zM12 12.9a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8zM19 12.9a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8z', open: 'M6.5 9.5l5.5 5.5 5.5-5.5', plus: 'M12 5v14M5 12h14',
+  later: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M9.5 2.5h5M18.5 5.5l1.5 1.5', back: 'M14.5 5l-7 7 7 7', next: 'M9.5 5l7 7-7 7', check: 'M5 12.5l4.5 4.5L19 7.5', share: 'M12 15V4M7.5 8 12 3.5 16.5 8M5 13v6.5h14V13', play: 'M7 4.5v15l12-7.5z',
   again: 'M20 11a8 8 0 1 0-1.8 6M20 5v6h-6', close: 'M6 6l12 12M18 6 6 18', down: 'M12 4v11M7 10.5l5 5 5-5M5 20h14', bin: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
-/* seven-segment digits like on the camera's front screen, faint unlit segments included */
-const SEG = (() => {
-  const h = (y) => `M3.4 ${y}l2-2h9.2l2 2-2 2H5.4z`, v = (x, y) => `M${x} ${y}l2 2v9.6l-2 2-2-2V${y + 2}z`;
-  return [h(2.2), v(17.8, 3), v(17.8, 19), h(33.8), v(2.2, 19), v(2.2, 3), h(18)];
-})();
-const LIT = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgecd', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd', '-': 'g', ' ': '' };
-function seg(text, size = '') {
-  let x = 0, on = '', off = '';
-  for (const c of String(text)) {
-    if (c === '.') { on += `<path d="M${x - 1.5} 33h3.4v3.4H${x - 1.5}z"/>`; x += 3; continue; }
-    if (c === ':') { on += `<path d="M${x + 1} 10h3.6v3.6H${x + 1}zM${x + 1} 23h3.6v3.6H${x + 1}z"/>`; x += 8; continue; }
-    SEG.forEach((d, i) => { const p = `<path transform="translate(${x} 0)" d="${d}"/>`; (LIT[c] || '').includes('abcdefg'[i]) ? on += p : off += p; });
-    x += 23;
-  }
-  return `<svg class="seg ${size}" viewBox="0 0 ${x - 3 + 4} 36" aria-hidden="true"><g transform="skewX(-5) translate(3 0)"><g class="off">${off}</g>${on}</g></svg>`;
-}
+/* the three at the bottom of the page; black is cut out */
+const GLYPHS = {
+  shoot: ['48 36', '<path fill="currentColor" d="M9 1h9v3H9z"/><rect x="2" y="4" width="44" height="30" rx="3" fill="currentColor"/><rect x="22" y="7" width="21" height="21" rx="2.5" fill="#000"/><circle cx="32.5" cy="17.5" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="32.5" cy="17.5" r="3.8" fill="currentColor"/><rect x="6" y="8" width="12" height="9" rx="1" fill="#000"/><circle cx="12" cy="23" r="3.2" fill="#000"/><path d="M2 30.5h44" stroke="#000" stroke-width="1.5"/>'],
+  cameras: ['60 36', '<path d="M18 8V3.5A2.5 2.5 0 0 1 20.5 1H55a3 3 0 0 1 3 3v21a3 3 0 0 1-3 3h-3" fill="none" stroke="currentColor" stroke-width="2.2"/><g transform="translate(1 7) scale(.8)"><path fill="currentColor" d="M9 1h9v3H9z"/><rect x="2" y="4" width="54" height="30" rx="3" fill="currentColor"/><rect x="32" y="7" width="21" height="21" rx="2.5" fill="#000"/><circle cx="42.5" cy="17.5" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="42.5" cy="17.5" r="3.8" fill="currentColor"/><rect x="6" y="9" width="21" height="16" rx="1.5" fill="#000"/></g>'],
+  settings: ['36 36', '<path d="M3 10h30M3 26h30" stroke="currentColor" stroke-width="3"/><rect x="20" y="4" width="8" height="12" rx="1.5" fill="currentColor"/><rect x="8" y="20" width="8" height="12" rx="1.5" fill="currentColor"/>'],
+};
+const glyph = n => `<svg viewBox="0 0 ${GLYPHS[n][0]}" aria-hidden="true">${GLYPHS[n][1]}</svg>`;
 
 /* ---------- what the camera can do (read from firmware HD3.03.03.00) ---------- */
 const FPS = ['12', '15', '24', '25', '30', '48', '50', '60', '100', '120', '240', '12.5'];
 const PALFS = { 7: 6, 4: 3, 9: 8, 1: 11 };
-const FORMATS = [
-  { vv: 4, d: '1440', u: '', r: '4:3', px: '1920 × 1440', t: '防抖首選，上下多出來的畫面留給防抖用', fs: [5, 4, 2] },
+const FORMATS = [      /* from high to low */
+  { vv: 8, d: '4', u: 'K', r: '17:9', px: '4096 × 2160', t: '只適合拍不太動的東西', fs: [0] },
+  { vv: 6, d: '4', u: 'K', r: '16:9', px: '3840 × 2160', t: '只適合拍不太動的東西', fs: [1] },
+  { vv: 5, d: '2.7', u: 'K', r: '16:9', px: '2704 × 1524', t: '會動的東西也順，細節最多', fs: [4] },
+  { vv: 7, d: '2.7', u: 'K', r: '17:9', px: '2704 × 1440', t: '電影的比例', fs: [2] },
+  { vv: 4, d: '1440', u: '', r: '4:3', px: '1920 × 1440', t: '防抖首選，畫面最高', fs: [5, 4, 2] },
   { vv: 3, d: '1080', u: '', r: '16:9', px: '1920 × 1080', t: '最通用', fs: [7, 5, 4, 2], fov: () => [0, 1, 2] },
+  { vv: 2, d: '960', u: '', r: '4:3', px: '1280 × 960', t: '畫面高，也能放慢', fs: [8, 5], raw: [5] },
   { vv: 1, d: '720', u: '', r: '16:9', px: '1280 × 720', t: '慢動作', fs: [9, 7], fov: fs => fs === 7 || fs === 6 ? [0, 1, 2] : [0, 2] },
-  { vv: 5, d: '2.7', u: 'K', r: '16:9', px: '2704 × 1524', t: '細節最多，一樣順暢', fs: [4] },
-  { vv: 7, d: '2.7', u: 'K', r: '17:9', px: '2704 × 1440', t: '電影比例', fs: [2] },
-  { vv: 2, d: '960', u: '', r: '4:3', px: '1280 × 960', t: '4:3 的慢動作', fs: [8, 5], raw: [5] },
-  { vv: 6, d: '4', u: 'K', r: '16:9', px: '3840 × 2160', t: '一秒只有 15 張，拍不太動的東西', fs: [1] },
-  { vv: 8, d: '4', u: 'K', r: '17:9', px: '4096 × 2160', t: '一秒只有 12 張', fs: [0] },
-  { vv: 0, d: '480', u: '', r: '16:9', px: '848 × 480', t: '最慢的慢動作，畫質較低', fs: [10], raw: [10] },
+  { vv: 0, d: '480', u: '', r: '16:9', px: '848 × 480', t: '放最慢，畫質較低', fs: [10], raw: [10] },
 ];
 const FOV = ['寬', '中', '窄'];
 const PHOTO = { 5: ['12', '寬', '1200 萬，廣角'], 4: ['7', '寬', '700 萬，廣角'], 6: ['7', '中', '700 萬，中'], 3: ['5', '中', '500 萬，中'] };
@@ -411,7 +427,7 @@ function parse(b) {
   if (b.length < 52) return null;
   const n = i => b[i] << 8 | b[i + 1], f = b[18];
   return { mode: b[1], start: b[3], spot: b[4], every: b[5], off: b[6], fov: b[7], photo: b[8], time: [b[12], b[13], b[14]], beep: b[16], led: b[17],
-    preview: !!(f & 1), linux: !!(f & 128), flip: !!(f & 4), one: !!(f & 8), osd: !!(f & 16), pal: !!(f & 32), find: !!(f & 64), bat: b[19], left: n(21), photos: n(23), minutes: n(25), videos: n(27),
+    preview: !!(f & 1), linux: !!(f & 128), flip: !!(f & 4), one: !!(f & 8), osd: !!(f & 16), pal: !!(f & 32), find: !!(f & 64), bat: b[19], power: b[20], left: n(21), photos: n(23), minutes: n(25), videos: n(27),
     nocard: n(21) === 65535 && n(25) === 65535, rec: b[29] === 1, busy: !!(b[30] & 1), protune: !!(b[30] & 2), burst: b[32], hold: b[33], wb: b[34], pn: b[36], loop: b[37], vv: b[50], fs: b[51] };
 }
 
@@ -428,8 +444,13 @@ async function get(url, ms, how) {
   try {
     const r = await fetch(url, { signal: c.signal, cache: 'no-store', ...how && how.init });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r[how && how.as || 'arrayBuffer']();
+    return await (how && how.as === 'parts' ? pour(r) : r[how && how.as || 'arrayBuffer']());
   } finally { clearTimeout(t); }
+}
+async function pour(r) {      /* what has arrived, also when the connection breaks before the end */
+  const from = r.body.getReader(), parts = [];
+  try { for (let x; !(x = await from.read()).done;) parts.push(x.value); } catch (e) { if (!parts.length) throw e; }
+  return join(...parts);
 }
 /* What went wrong and when, for the day somebody has to look into it.  It is written onto the camera's card, h3b/app.txt */
 const diary = [];
@@ -524,7 +545,7 @@ async function connect(how, quiet) {      /* how: 'new' asks which camera if non
   if (connecting) return false;
   connecting = true;
   alone = resting = false;
-  if (!cam) { selftest(); say('正在找相機…'); }
+  if (!cam) { blank(); say('正在找相機…'); }
   try {
     if (DEMO) link = demo.hello();
     else if (PHONE) {
@@ -543,11 +564,12 @@ async function connect(how, quiet) {      /* how: 'new' asks which camera if non
     $('#shutter').disabled = false;
     drawTabs();
     drawSettings();
+    drawCameras();
     if (!$('#album').hidden) readAlbum(true);
     clock();
     preview();
-    note(`connected: camera ${cam.bat} bars, mode ${cam.mode}, ${cam.vv}/${cam.fs}/${cam.fov}, ${navigator.userAgent}`);
-    if (PHONE) helper().then(about); else about();
+    note(`connected: camera ${cam.bat} bars, ${cam.power}%, mode ${cam.mode}, ${cam.vv}/${cam.fs}/${cam.fov}, ${navigator.userAgent}`);
+    (PHONE ? helper() : Promise.resolve()).then(about).then(dress);
     newest(DEMO ? 0 : 2500);
     if (PHONE && !eager && store.get('hint') !== 'keys') { store.set('hint', 'keys'); toast('手機的音量鍵也可以當快門'); }
     atOnce();
@@ -572,7 +594,8 @@ const awake = async () => { try { return (await ask('bacpac/se', 4000))[9] === 1
 const near = () => get(`http://${location.hostname}/bacpac/cv`, 2500, { init: { mode: 'no-cors' } }).then(() => true, e => e.message === 'HTTP 0');
 async function helper() {      /* picture profiles and the long timer need the files on the camera's card */
   for (let i = 0; i < 40 && cam && !cam.linux; i++) await wait(1000);
-  try { await get(START, 15000); const h = await get(API, 10000, { as: 'json' }); if (h.h3b && link) Object.assign(link, h); } catch { }
+  try { await insist(() => get(START, 15000)); const h = await insist(() => get(API, 10000, { as: 'json' })); if (h.h3b && link) Object.assign(link, h); } catch (e) { note(`helper: ${e.message}`); }
+  if (player && another()) preview();
 }
 async function clock() {
   if (cam.rec) return;
@@ -629,29 +652,30 @@ function lost(why = '') {
   $('#shutter').disabled = true;
   document.body.classList.remove('recording');
   if ($('#sheet').open) $('#sheet').close();
+  if (toning) toning.close();
   stopPreview();
   drawLast();
+  drawCameras();
+  blank();
   if (link) return without(why);
-  selftest();
   hold();
   resting = !!SHUT[why];
   const look = el('a', { class: 'btn', href: PHONE ? '?phone&demo' : '?demo' }, '先看示範');
   if (SHUT[why]) return card(SHUT[why][0], el('p', {}, SHUT[why][1]), why === 'all' ? SIDE() : null, btns(why === 'all' ? button('重新連接', connect, 'main') : button('叫醒相機', wake, 'main'), why === 'all' ? null : button('收工', () => sleepCamera(true))));
   if (why === 'mute') return card('相機沒有回應', el('p', {}, '手機已經連上相機的 Wi‑Fi，但相機沒有回答。看一下相機是不是當住了：按住電源鍵 10 秒可以強制關機。'), btns(button('再試一次', connect, 'main'), button('換一台相機', () => connect('other'))));
   if (why === 'helper') return card('相機有回應，但 App 的小幫手沒有啟動', el('p', {}, '請確認記憶卡裡有完整的 app 資料夾（index.html、api.sh、start.sh），再重新打開這個網頁。'), btns(button('再試一次', connect, 'main'), look));
-  card('還沒連到相機', SIDE(), el('ol', {}, el('li', {}, '打開相機，按一下側邊的 Wi‑Fi 鍵，正面的藍燈會閃。'), el('li', {}, '到手機的 Wi‑Fi 設定，連上 GOPRO‑BP 開頭的網路。沒改過的話，密碼是 goprohero。'), el('li', {}, '手機如果問「沒有網際網路，要保持連線嗎」，選保持。')),
+  card('還沒連到相機', SIDE(), el('ol', {}, el('li', {}, '打開相機，按一下側邊的 Wi‑Fi 鍵，正面的藍燈會閃。'), el('li', {}, '到手機的 Wi‑Fi 設定，連上 GoPro 開頭的網路（出廠是 GOPRO‑BP…）。沒改過的話，密碼是 goprohero。'), el('li', {}, '手機如果問「沒有網際網路，要保持連線嗎」，選保持。')),
     btns(button('再試一次', connect, 'main'), password ? button('叫醒相機', wake) : null, look));
 }
 /* the camera from behind, as in its manual: where the Wi-Fi button is */
-const SIDE = () => el('div', { class: 'side', html: `<svg viewBox="0 0 250 152" role="img" aria-label="從相機背面看，Wi‑Fi 鍵在右側面的下方"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 40q0-4 4-5.500l28-12q3-1.500 7-1.500h119q6 0 6 5v84q0 4-4 6l-28 15q-3 2-7 2H20q-6 0-6-6zM14 40q1 4 6 4h119q4 0 7-2l31-16M146 44v88"/><rect x="38" y="56" width="98" height="64" rx="3"/><path d="M24 58v60M160 54v14M165 51v14"/><ellipse cx="124" cy="31" rx="11" ry="4"/></g><circle class="ring" cx="163" cy="97" r="13"/><ellipse cx="163" cy="97" rx="5" ry="6.500" fill="var(--link)"/><path d="M178 97h14" stroke="var(--link)" stroke-width="2"/><text x="197" y="102" font-size="14" font-weight="600" fill="currentColor">Wi‑Fi 鍵</text><text x="14" y="149" font-size="11" fill="currentColor" opacity=".7">相機背面</text></svg>` });
+const SIDE = () => el('div', { class: 'side', html: `<svg viewBox="0 0 250 152" role="img" aria-label="從相機背面看，Wi‑Fi 鍵在右側面的下方"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 40q0-4 4-5.5l28-12q3-1.5 7-1.5h119q6 0 6 5v84q0 4-4 6l-28 15q-3 2-7 2H20q-6 0-6-6zM14 40q1 4 6 4h119q4 0 7-2l31-16M146 44v88"/><rect x="38" y="56" width="98" height="64" rx="3"/><path d="M24 58v60M160 54v14M165 51v14"/><ellipse cx="124" cy="31" rx="11" ry="4"/></g><circle class="ring" cx="163" cy="97" r="13"/><ellipse cx="163" cy="97" rx="5" ry="6.5" fill="var(--red)"/><path d="M178 97h14" stroke="var(--red)" stroke-width="2"/><text x="197" y="102" font-size="14" font-weight="600" fill="currentColor">Wi‑Fi 鍵</text><text x="14" y="149" font-size="11" fill="currentColor" opacity=".7">相機背面</text></svg>` });
 $('#lost').oncancel = e => e.preventDefault();
 function without(why) {      /* the PC program has plenty to do without the camera */
   alone = true;
   const asleep = why === 'camera' || why === 'slept';
   stopPreview(SHUT[why] ? SHUT[why][0] : '還沒連到相機');
-  fill($('#lcd'), el('div', { class: 'row' }, el('div', { class: 'cell wide', style: 'gap:10px;white-space:normal' }, el('span', { style: 'font-size:1rem;line-height:1.5' }, why && SHUT[why] ? SHUT[why][1] : '打開相機的 Wi‑Fi，把電腦連到 GOPRO‑BP 開頭的網路，再按連接。後製不需要相機。'),
-    el('div', { class: 'btns', style: 'margin:0 0 4px' }, asleep ? [button('叫醒相機', wake, 'main'), button('收工', () => sleepCamera(true))] : button('連接相機', connect, 'main')))));
-  for (const e of ['#modes', '#setups']) fill($(e));
+  fill($('#usual'), el('div', { class: 'offline' }, el('p', {}, why && SHUT[why] ? SHUT[why][1] : '打開相機的 Wi‑Fi，把電腦連到 GoPro 開頭的網路，再按連接。後製不需要相機。'),
+    asleep ? btns(button('叫醒相機', wake, 'main'), button('收工', () => sleepCamera(true))) : btns(button('連接相機', connect, 'main'))));
   drawTabs();
   drawSettings();
   if (side === 'album') go(why ? tab : 'post');
@@ -671,8 +695,8 @@ async function hunt(how) {
 let guided = '', resting = false;      /* resting: switched off on purpose, so nothing wakes it again by itself */
 function guide(s) {
   guided = s.step;
-  const name = s.ssid || 'GOPRO‑BP 開頭的網路', look = el('a', { class: 'btn', href: '?phone&demo' }, '先看示範'), other = s.ssid ? button('換一台相機', () => connect('other')) : null;
-  const working = { checking: '正在找相機…', joining: `正在連到 ${name}…`, asking: '在跳出的視窗選 GOPRO‑BP 開頭的網路' }[s.step];
+  const name = s.ssid || 'GoPro 開頭的網路', look = el('a', { class: 'btn', href: '?phone&demo' }, '先看示範'), other = s.ssid ? button('換一台相機', () => connect('other')) : null;
+  const working = { checking: '正在找相機…', joining: `正在連到 ${name}…`, asking: '在跳出的視窗選 GoPro 開頭的網路' }[s.step];
   if (working) return $('#lost').open ? card('連接相機', busy(working), btns(button('取消', () => app('leave')))) : say(working);
   const input = (value, name) => el('input', { type: 'text', value: value || '', autocapitalize: 'none', autocorrect: 'off', autocomplete: 'off', enterkeyhint: 'go', 'aria-label': name });
   const call = input(s.ssid, '相機的 Wi‑Fi 名稱'), key = input(s.pass, '相機的 Wi‑Fi 密碼');
@@ -686,7 +710,7 @@ function guide(s) {
   const hidden = el('button', { class: 'more', onclick: () => secret('相機的 Wi‑Fi') }, '改過相機的 Wi‑Fi 名稱或密碼？');
   ({
     radio: () => card('手機的 Wi‑Fi 沒開', el('p', {}, '打開後會自動繼續找相機。'), btns(button('打開 Wi‑Fi', () => app('wifi'), 'main'), look)),
-    first: () => card('連接相機', SIDE(), el('ol', {}, el('li', {}, '打開相機，按一下側邊的 Wi‑Fi 鍵，正面的藍燈會閃。'), el('li', {}, '按「找相機」，在跳出的視窗選 GOPRO‑BP 開頭的網路。')), el('p', {}, '只有第一次要選，之後會自動連上。'), btns(button('找相機', () => connect('new'), 'main'), look), hidden),
+    first: () => card('連接相機', SIDE(), el('ol', {}, el('li', {}, '打開相機，按一下側邊的 Wi‑Fi 鍵，正面的藍燈會閃。'), el('li', {}, '按「找相機」，在跳出的視窗選 GoPro 開頭的網路。')), el('p', {}, '只有第一次要選，之後會自動連上。'), btns(button('找相機', () => connect('new'), 'main'), look), hidden),
     denied: () => secret('密碼不對'),
     old: () => card('連接相機', SIDE(), el('ol', {}, el('li', {}, '打開相機，按一下側邊的 Wi‑Fi 鍵，正面的藍燈會閃。'), el('li', {}, `到手機的 Wi‑Fi 設定，連上 ${name}。沒改過的話，密碼是 goprohero。`), el('li', {}, '再回到這裡，會自動接上。')), btns(button('打開 Wi‑Fi 設定', () => app('wifi'), 'main'), look)),
   }[s.step] || (() => card(s.step === 'idle' ? '連接相機' : '找不到相機的 Wi‑Fi', cam && cam.rec ? el('p', {}, '斷線前相機正在錄影。斷線不會停止錄影，走近一點再連就好。') : null, SIDE(),
@@ -729,8 +753,8 @@ function hold() {      /* tells the Android app when the screen must stay on (fi
 }
 
 /* ---------- live picture ---------- */
-/* The camera writes its picture as little transport-stream files of a quarter second each.  They are repacked
-   here for the browser's own decoder, which is quicker than its HLS player and works in every current browser. */
+/* The camera writes its picture as little transport-stream files of four or eight pictures each.  They are taken apart
+   here, for the browser's decoder or repacked for its player: both are quicker than an HLS player. */
 function join(...parts) {
   const b = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;
@@ -739,9 +763,11 @@ function join(...parts) {
 }
 const u16 = n => [n >> 8 & 255, n & 255], u32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255], nil = n => new Uint8Array(n);
 const box = (name, ...parts) => { const d = join(...parts); return join(u32(d.length + 8), [...name].map(c => c.charCodeAt(0)), d); };
-function pictures(ts) {      /* transport stream -> [{t: time in 1/90000 s, nal: [bytes]}] */
+/* transport stream -> [{t: time in 1/90000 s, nal: [bytes]}].  whole: the file is known to be complete; if not, the last picture
+   counts only when its last packet was filled up, which is how the camera ends a picture */
+function pictures(ts, whole) {
   const out = [];
-  let table = -1, video = -1, now = null;
+  let film = -1, now = null;
   const done = () => {
     if (now) {
       const d = join(...now.parts), nal = [];
@@ -760,25 +786,22 @@ function pictures(ts) {      /* transport stream -> [{t: time in 1/90000 s, nal:
     let i = p + 4;
     if (has & 2) i += 1 + ts[i];
     if (!(has & 1) || i >= p + 188) continue;
-    if (pid === 0 && first) { i += 1 + ts[i]; table = (ts[i + 10] & 31) << 8 | ts[i + 11]; }
-    else if (pid === table && first) {
-      i += 1 + ts[i];
-      const end = i - 1 + ((ts[i + 1] & 15) << 8 | ts[i + 2]);
-      for (let k = i + 12 + ((ts[i + 10] & 15) << 8 | ts[i + 11]); k < end; k += 5 + ((ts[k + 3] & 15) << 8 | ts[k + 4])) if (ts[k] === 27) video = (ts[k + 1] & 31) << 8 | ts[k + 2];
-    } else if (pid === video) {
-      if (first) {
-        done();
-        const h = i + 9;
-        now = { parts: [], t: ts[i + 7] & 128 ? (ts[h] & 14) * 2 ** 29 + ts[h + 1] * 2 ** 22 + (ts[h + 2] & 254) * 2 ** 14 + ts[h + 3] * 128 + (ts[h + 4] >> 1) : null };
-        i = h + ts[i + 8];
-      }
-      if (now) now.parts.push(ts.subarray(i, p + 188));
+    /* the film is known by how its packets begin: the first entry in the camera's table of contents is something else */
+    if (first && film < 0 && !ts[i] && !ts[i + 1] && ts[i + 2] === 1 && ts[i + 3] >> 4 === 14) film = pid;
+    if (pid !== film) continue;
+    if (first) {
+      done();
+      const h = i + 9;
+      now = { parts: [], t: ts[i + 7] & 128 ? (ts[h] & 14) * 2 ** 29 + ts[h + 1] * 2 ** 22 + (ts[h + 2] & 254) * 2 ** 14 + ts[h + 3] * 128 + (ts[h + 4] >> 1) : null };
+      i = h + ts[i + 8];
     }
+    if (now) { now.parts.push(ts.subarray(i, p + 188)); now.full = has & 2; }
   }
+  if (now && !whole && !now.full) now = null;
   done();
   return out;
 }
-function dimensions(sps) {      /* width and height from the stream's own description */
+function describe(sps) {      /* the stream's description of itself -> width, height, and the same description with one promise more */
   const d = sps.filter((b, i) => !(b === 3 && sps[i - 1] === 0 && sps[i - 2] === 0));
   let at = 32;
   const bit = () => d[at >> 3] >> 7 - (at++ & 7) & 1, bits = n => { let v = 0; while (n--) v = v * 2 + bit(); return v; };
@@ -792,17 +815,37 @@ function dimensions(sps) {      /* width and height from the stream's own descri
   ue();
   const order = ue();
   if (order === 0) ue(); else if (order === 1) { bit(); se(); se(); for (let n = ue(); n--;) se(); }
-  ue(); bit();
+  const refs = ue();
+  bit();
   const w = (ue() + 1) * 16, h = ue() + 1, whole = bit();
   if (!whole) bit();
   bit();
-  const cut = bit() ? [ue(), ue(), ue(), ue()] : [0, 0, 0, 0], y = 2 - whole;
-  return [w - 2 * (cut[0] + cut[1]), h * 16 * y - 2 * y * (cut[2] + cut[3])];
+  const cut = bit() ? [ue(), ue(), ue(), ue()] : [0, 0, 0, 0], y = 2 - whole, out = { w: w - 2 * (cut[0] + cut[1]), h: h * 16 * y - 2 * y * (cut[2] + cut[3]), sps };
+  /* "no picture has to wait for a later one": the camera never makes such pictures but does not say so, and a decoder then keeps one back to be sure */
+  if (!bit()) return out;
+  if (bit() && bits(8) === 255) bits(32);
+  if (bit()) bit();
+  if (bit()) { bits(4); if (bit()) bits(24); }
+  if (bit()) { ue(); ue(); }
+  if (bit()) { bits(32); bits(33); }
+  const hrd = () => { if (!bit()) return false; for (let n = ue() + 1, _ = bits(8); n--;) { ue(); ue(); bit(); } bits(20); return true; };
+  if ([hrd(), hrd()].includes(true)) bit();
+  bit();
+  const told = bit(), golomb = n => { const b = (n + 1).toString(2); return '0'.repeat(b.length - 1) + b; };
+  if (told) { bit(); ue(); ue(); ue(); ue(); }
+  if (at > d.length * 8) return out;
+  let text = '';
+  for (let i = 0, end = told ? at : at - 1; i < end; i++) text += d[i >> 3] >> 7 - (i & 7) & 1;
+  text += (told ? '' : '11' + golomb(2) + golomb(1) + golomb(16) + golomb(16)) + golomb(0) + golomb(refs) + '1';
+  const plain = text.padEnd(Math.ceil(text.length / 8) * 8, '0').match(/.{8}/g).map(b => parseInt(b, 2)), safe = [];
+  for (const b of plain) { if (b < 4 && !safe.at(-1) && !safe.at(-2) && safe.length > 1) safe.push(3); safe.push(b); }
+  out.sps = Uint8Array.from(safe);
+  return out;
 }
-function opening(sps, pps) {
-  const [w, h] = dimensions(sps), unity = [0, 1, 0, 0, ...nil(12), 0, 1, 0, 0, ...nil(12), 64, 0, 0, 0];
-  const avc = box('avcC', [1, sps[1], sps[2], sps[3], 255, 225], u16(sps.length), sps, [1], u16(pps.length), pps);
-  const entry = box('avc1', nil(6), [0, 1], nil(16), u16(w), u16(h), [0, 72, 0, 0, 0, 72, 0, 0], nil(4), [0, 1], nil(32), [0, 24, 255, 255], avc);
+const avcC = (sps, pps) => join([1, sps[1], sps[2], sps[3], 255, 225], u16(sps.length), sps, [1], u16(pps.length), pps);
+function opening({ w, h, sps }, pps) {
+  const unity = [0, 1, 0, 0, ...nil(12), 0, 1, 0, 0, ...nil(12), 64, 0, 0, 0];
+  const entry = box('avc1', nil(6), [0, 1], nil(16), u16(w), u16(h), [0, 72, 0, 0, 0, 72, 0, 0], nil(4), [0, 1], nil(32), [0, 24, 255, 255], box('avcC', avcC(sps, pps)));
   const tables = box('stbl', box('stsd', nil(4), u32(1), entry), box('stts', nil(8)), box('stsc', nil(8)), box('stsz', nil(12)), box('stco', nil(8)));
   const minf = box('minf', box('vmhd', [0, 0, 0, 1], nil(8)), box('dinf', box('dref', nil(4), u32(1), box('url ', [0, 0, 0, 1]))), tables);
   const mdia = box('mdia', box('mdhd', nil(12), u32(90000), nil(4), [85, 196, 0, 0]), box('hdlr', nil(8), [118, 105, 100, 101], nil(13)), minf);
@@ -810,157 +853,387 @@ function opening(sps, pps) {
   return join(box('ftyp', [105, 115, 111, 109, 0, 0, 0, 1, 105, 115, 111, 109, 97, 118, 99, 49]),
     box('moov', box('mvhd', nil(12), u32(90000), nil(4), [0, 1, 0, 0, 1, 0], nil(10), unity, nil(24), u32(2)), trak, box('mvex', box('trex', nil(4), u32(1), u32(1), nil(12)))));
 }
+const packed = s => join(...s.nal.flatMap(b => [u32(b.length), b]));
 function fragment(n, start, shots) {      /* shots: [{len, key, nal}] */
-  const data = shots.map(s => join(...s.nal.flatMap(b => [u32(b.length), b])));
+  const data = shots.map(packed);
   const make = offset => box('moof', box('mfhd', nil(4), u32(n)), box('traf', box('tfhd', [0, 2, 0, 0], u32(1)), box('tfdt', nil(4), u32(start)),
     box('trun', [0, 0, 7, 1], u32(shots.length), u32(offset), ...shots.map((s, i) => join(u32(s.len), u32(data[i].length), s.key ? [2, 0, 0, 0] : [1, 1, 0, 0])))));
   return join(make(make(0).length + 8), box('mdat', ...data));
 }
-const Source = window.ManagedMediaSource || window.MediaSource;
-async function play(v) {      /* runs until v is taken away; throws when there is no picture */
-  const src = new Source(), wanted = () => v === player;
-  v.disableRemotePlayback = true;
-  v.src = URL.createObjectURL(src);
-  await new Promise(r => src.addEventListener('sourceopen', r, { once: true }));
-  let buffer = null, sps = null, pps = null, last = '', n = 0, shift = 0, next = 0, quiet = Date.now(), gap = true;
-  /* one piece that does not come is no reason to begin again: go on with the newest, from the next whole picture */
-  const bring = (path, how) => get(path, 4000, how).catch(e => { if (Date.now() - quiet > 5000) throw e; gap = true; return null; });
-  const idle = () => buffer.updating ? new Promise(r => buffer.addEventListener('updateend', r, { once: true })) : null;
-  while (wanted()) {
-    const text = await bring('/live/amba.m3u8', { as: 'text' }), list = (text || '').split(/\r?\n/).filter(l => l && l[0] !== '#');
-    const at = list.indexOf(last), fresh = list.slice(at + 1), todo = fresh.slice(at < 0 ? -2 : -4);
-    if (todo.length < fresh.length) gap = true;
-    if (!todo.length) { if (Date.now() - quiet > 5000) throw new Error('quiet'); await wait(text ? 90 : 300); continue; }
-    for (const name of todo) {
-      last = name;
-      const file = await bring(new URL(name, location.origin + '/live/').href), shots = [];
-      if (!wanted()) return;
-      if (!file) break;
-      for (const p of pictures(new Uint8Array(file))) {
+/* Takes piece after piece and gives the pictures in it, from one on that needs no other.  what: type and description when they are new.
+   film(shots) makes a film of them for the browser's player.  Its clock runs on without a hole, because a player stops at one: what is
+   missing is bridged by a picture that stays longer. */
+function reel() {
+  let sps = null, pps = null, n = 0, shift = 0, next = 0, gap = true;
+  return {
+    lost() { gap = true; },      /* go on from a picture that needs no other */
+    add(ts, whole) {
+      const shots = [], found = pictures(ts, whole), out = { units: found.map(p => p.nal.map(b => b[0] & 31).join(' ')), shots };
+      for (const p of found) {
         const a = p.nal.find(b => (b[0] & 31) === 7), b = p.nal.find(b => (b[0] & 31) === 8), nal = p.nal.filter(b => [1, 5].includes(b[0] & 31));
         if (a && b && String(a) !== String(sps)) {
-          sps = a.slice(); pps = b.slice();
-          const type = `video/mp4; codecs="avc1.${[...sps.slice(1, 4)].map(x => x.toString(16).padStart(2, '0')).join('')}"`;
-          if (!buffer) buffer = src.addSourceBuffer(type); else { await idle(); if (buffer.changeType) buffer.changeType(type); }
-          await idle();
-          buffer.appendBuffer(opening(sps, pps));
+          sps = a.slice(); pps = b.slice(); gap = true; shots.length = 0;
+          out.what = { ...describe(sps), pps, codec: 'avc1.' + [...sps.slice(1, 4)].map(x => x.toString(16).padStart(2, '0')).join('') };
         }
         if (nal.length && sps && p.t !== null) shots.push({ t: p.t, nal, key: nal.some(b => (b[0] & 31) === 5) });
       }
       while (gap && shots.length && !shots[0].key) shots.shift();
-      if (!shots.length) continue;
-      gap = false;
+      if (shots.length) gap = false;
+      return out;
+    },
+    film(shots) {
       const usual = shots.length > 1 ? (shots[shots.length - 1].t - shots[0].t) / (shots.length - 1) : 3003;
       shots.forEach((s, i) => s.len = Math.max(1, Math.round(i + 1 < shots.length ? shots[i + 1].t - s.t : usual)));
-      if (!n || Math.abs(shots[0].t + shift - next) > 30000) shift = next - shots[0].t;
-      const start = shots[0].t + shift;
-      next = start + shots.reduce((x, s) => x + s.len, 0);
-      await idle();
-      buffer.appendBuffer(fragment(++n, start, shots));
-      await idle();
-      quiet = Date.now();
-      const r = buffer.buffered, end = r.length ? r.end(r.length - 1) : 0;
-      if (end - v.currentTime > 1.1 || v.currentTime < (r.length ? r.start(r.length - 1) : 0)) v.currentTime = Math.max(0, end - .45);
-      if (v.paused) v.play().catch(() => { });
-      if (n % 40 === 0 && v.currentTime > 12) { buffer.remove(0, v.currentTime - 6); await idle(); }
+      let hole = shots[0].t + shift - next;
+      if (!n || hole < -6000 || hole > 30000) { shift = next - shots[0].t; hole = 0; }
+      shots[0].len = Math.max(1, shots[0].len + hole);
+      const film = fragment(++n, next, shots);
+      next += shots.reduce((x, s) => x + s.len, 0);
+      return film;
+    },
+  };
+}
+/* The camera's web server remembers for five minutes how long a file was.  The pieces take turns in 16 names, so from the second
+   round on each would be cut off or drag something behind it.  Two links in the camera's memory, which both lead back to the
+   folder they are in, give every file more names than the server can remember.  Switched off, the camera has forgotten them. */
+const LINKS = '/gp/gpExec?p=../../../../bin/ln&a=%22-s%20.%20/tmp/live/x;ln%20-s%20.%20/tmp/live/y%22&c=run';
+let turn = Math.random() * 1024 | 0;
+const detour = () => { turn++; return Array.from({ length: 10 }, (_, i) => 'xy'[turn >> i & 1] + '/').join(''); };
+/* Fetches what the camera writes and hands it on in order, until wanted() says no.  Throws when nothing comes any more.
+   A lost packet can hold up one connection for a third of a second.  So two ask for the list by turns, the pieces come next to each other,
+   one that takes much longer than usual is asked for once more, and one that is too late for its place is left out */
+async function receive(wanted, feed, take) {
+  const facts = { pieces: 0, skipped: 0, pictures: 0, bytes: 0, ms: 0, twice: 0, slow: 0 }, queue = [];      /* slow: for how many times thirty pieces the Wi-Fi has not kept up */
+  let hole = false, mark = { ...facts }, linked = false, newest = null, stale = null, heard = 0, alive = Date.now(), list = '', trouble = '', piece = null, units = [], usual = 120, busy = false, over = null;
+  const bring = (name, as) => get('/live/' + (linked ? detour() : '') + name, 4000, { as }).catch(e => { trouble = e.message; return null; });
+  for (let i = 0; i < 6 && !linked && wanted(); i++) {      /* the first time, the camera starts its web server anew just now */
+    linked = await get(LINKS, 3000).then(() => true, e => { trouble = e.message; return false; });
+    if (!linked) { if (trouble.startsWith('HTTP 4')) break; await wait(300); }
+  }
+  async function hand() {
+    if (busy) return;
+    busy = true;
+    try {
+      while (queue.length && wanted() && !over) {
+        const p = queue[0], next = queue.find(x => x.file), patience = units.length > 5 ? 300 : 110;      /* where not every piece can be the first one a gap costs more */
+        if (p.file === undefined) {
+          if (!next) break;
+          const left = next.came + patience - performance.now();
+          if (left > 0) { setTimeout(hand, left + 2); break; }
+        }
+        queue.shift();
+        if (p.gap || !p.file) feed.lost();
+        if (!p.file) { facts.skipped++; continue; }
+        const got = feed.add(piece = p.file, linked && p.file.length % 188 === 0);
+        units = got.units;
+        facts.pieces++; facts.bytes += p.file.length; facts.pictures += units.length; facts.ms += p.came - p.at;
+        if (got.shots.length || got.what) await take(got, facts);
+        if (got.shots.length) alive = Date.now();
+        const n = facts.pieces - mark.pieces, lost = facts.skipped - mark.skipped;
+        if (n + lost >= 30) { facts.slow = lost > n * .4 || (facts.ms - mark.ms) / n > 400 ? facts.slow + 1 : 0; mark = { ...facts }; }
+      }
+    } catch (e) { over = e; }
+    busy = false;
+  }
+  function order(name, gap) {
+    const p = { at: performance.now(), came: 0, file: undefined, gap };
+    let open = 0;
+    const ask = async () => {
+      open++;
+      const file = await bring(name, 'parts');
+      open--;
+      if (p.file !== undefined || !file && open) return;
+      p.came = performance.now();
+      p.file = file;
+      if (file) usual += (Math.min(600, p.came - p.at) - usual) * .1;
+      hand();
+    };
+    queue.push(p);
+    ask();
+    setTimeout(() => { if (p.file === undefined && wanted() && facts.twice < 4 + facts.pieces * .3) { facts.twice++; ask(); } }, Math.max(70, usual * 1.7));
+  }
+  function read(text) {      /* 16 names take turns.  -> is there something new? */
+    const names = text.split(/\s+/).filter(l => /^[\w./-]+\d\.ts$/.test(l) && !/precap|dummy/.test(l)).map(l => l.split('/').pop()), now = Date.now();
+    if (!names.length) return false;
+    const n = +/(\d+)\.ts$/.exec(names.at(-1))[1], anew = newest === null || now - heard > 1000, step = anew ? 1 : (n - newest + 16) % 16;
+    if (!step || step > 8) return false;      /* known, or an answer that was overtaken */
+    heard = now; newest = n;
+    const fresh = names.slice(-step), room = Math.max(0, 3 - queue.filter(x => x.file === undefined).length), most = Math.min(room, fresh.length > 3 ? 2 : 3), todo = most ? fresh.slice(-most) : [];
+    facts.skipped += fresh.length - todo.length;
+    if (anew || todo.length < fresh.length) hole = true;
+    for (const name of todo) { order(name, hole); hole = false; }
+    return true;
+  }
+  async function poll(later) {
+    await wait(later);
+    while (wanted() && !over) {
+      const text = await bring('amba.m3u8', 'text');      /* the camera holds this answer back for up to a tenth of a second, until there is something new */
+      if (!text) { if (linked && Date.now() - alive > 5000) linked = false; await wait(200); continue; }
+      list = text;
+      if (stale === null) stale = text;      /* what was left from the last time is no live picture: wait until it moves */
+      if (text === stale) { await wait(40); continue; }
+      stale = '';
+      if (!read(text)) await wait(15);
     }
   }
+  poll(0); poll(60);
+  while (wanted() && !over) {
+    await wait(200);
+    if (Date.now() - alive > 9000) over = new Error(`quiet, ${linked ? 'links' : 'plain'}, list ${list.length} …${JSON.stringify(list.slice(-40))}, piece ${piece ? piece.length : '-'}, units ${units.slice(0, 9).join('/') || '-'}, ${trouble || 'no trouble'}`);
+  }
+  if (over && wanted()) throw over;
+}
+/* The shortest way: the browser's decoder, and a canvas that shows each picture when its turn comes.  A picture's turn is the time it has in the
+   stream plus `base`.  base follows the pieces: most of the last seconds' would have been in time, the few that were later still are not waited for */
+function direct(c, wanted) {
+  const g = c.getContext('2d', { alpha: false }), ready = [], heads = new Set();
+  let decoder = null, broken = null, base = null, waiting = 0, came = [];
+  const out = f => {
+    waiting = 0;
+    if (!wanted()) return f.close();
+    const now = performance.now(), t = f.timestamp / 1000, off = now - t;
+    if (base === null || Math.abs(base - off) > 2500) { base = off + 25; came = []; }
+    if (heads.delete(f.timestamp)) {      /* the first of a piece has the least time */
+      came.push([now, off]);
+      while (came[0][0] < now - 4000) came.shift();
+      if (off > base) c.late++;
+    }
+    const sorted = came.map(x => x[1]).sort((a, b) => a - b), goal = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * .88))] + 6 : base;
+    base += goal > base ? Math.min(20, (goal - base) * .3) : Math.max(-2.5, goal - base);
+    ready.push(f);
+  };
+  const paint = () => {
+    if (!wanted()) return;
+    requestAnimationFrame(paint);
+    let f = null;
+    while (ready.length && base + ready[0].timestamp / 1000 < performance.now() + 6) { if (f) f.close(); f = ready.shift(); }
+    if (!f) return;
+    if (c.width !== f.displayWidth || c.height !== f.displayHeight) { c.width = f.displayWidth; c.height = f.displayHeight; }
+    g.drawImage(f, 0, 0);
+    c.n++;
+    c.wait = performance.now() - (c.came.get(f.timestamp) || performance.now());
+    c.came.delete(f.timestamp);
+    f.close();
+    if (c.onframe) c.onframe();
+  };
+  Object.assign(c, { late: 0, wait: 0, came: new Map(), kind: 'canvas', stop() { ready.splice(0).forEach(f => f.close()); if (decoder && decoder.state !== 'closed') decoder.close(); } });
+  requestAnimationFrame(paint);
+  return async ({ what, shots }) => {
+    if (broken || (waiting += shots.length) > 50) throw new Error('decoder: ' + (broken ? broken.message : 'gives nothing'));
+    if (what) {
+      if (decoder && decoder.state !== 'closed') decoder.close();
+      decoder = new VideoDecoder({ output: out, error: e => { broken = e; } });
+      decoder.configure({ codec: what.codec, codedWidth: what.w, codedHeight: what.h, description: avcC(what.sps, what.pps), optimizeForLatency: true });
+    }
+    if (c.came.size > 60) c.came.clear();
+    if (heads.size > 20) heads.clear();
+    shots.forEach((s, i) => {
+      const timestamp = Math.round(s.t * 100 / 9);
+      c.came.set(timestamp, performance.now());
+      if (!i) heads.add(timestamp);
+      decoder.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp, data: packed(s) }));
+    });
+  };
+}
+const Source = window.ManagedMediaSource || window.MediaSource;
+/* The browser's own player, where a page is not let at the decoder.  It stumbles when a piece is late, so it stays behind by a little more than
+   a piece, each time it stumbles a little further, and comes back slowly.  Playing a little faster or slower keeps the distance */
+async function byPlayer(v, wanted, feed) {
+  const src = new Source();
+  Object.assign(v, { muted: true, disableRemotePlayback: true, src: URL.createObjectURL(src), late: 0, wait: 0, kind: 'video' });
+  v.stop = () => { const url = v.src; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); };
+  await new Promise(r => src.addEventListener('sourceopen', r, { once: true }));
+  let buffer = null, least = .25, aim = least, n = 0;
+  v.onwaiting = () => { aim = Math.min(1, aim + .1); v.late++; };
+  if (v.requestVideoFrameCallback) { v.n = 0; const frame = () => { if (wanted()) { v.n++; if (v.onframe) v.onframe(); v.requestVideoFrameCallback(frame); } }; v.requestVideoFrameCallback(frame); }
+  const idle = () => buffer.updating ? new Promise(r => buffer.addEventListener('updateend', r, { once: true })) : null;
+  return async ({ what, shots }) => {
+    if (v.error || n > 40 && !v.videoWidth) throw new Error('player: ' + (v.error ? v.error.message || v.error.code : 'shows nothing'));
+    if (what) {
+      const type = `video/mp4; codecs="${what.codec}"`;
+      if (!buffer) buffer = src.addSourceBuffer(type); else { await idle(); if (buffer.changeType) buffer.changeType(type); }
+      await idle();
+      buffer.appendBuffer(opening(what, what.pps));
+    }
+    if (!shots.length) return;
+    const long = shots.length * (shots.length > 1 ? (shots.at(-1).t - shots[0].t) / (shots.length - 1) : 3003) / 90000;
+    if (!n) aim = Math.max(least, long * 1.6);
+    least = Math.max(.22, long * 1.4);
+    await idle();
+    buffer.appendBuffer(feed.film(shots));
+    await idle();
+    const r = buffer.buffered, end = r.length ? r.end(r.length - 1) : 0, ahead = end - v.currentTime;
+    v.wait = ahead * 1000;
+    if (ahead > aim + Math.max(.4, long * 2) || v.currentTime < (r.length ? r.start(r.length - 1) : 0)) v.currentTime = Math.max(0, end - aim);
+    else v.playbackRate = Math.abs(ahead - aim) < .05 ? 1 : Math.min(1.25, Math.max(.8, 1 + (ahead - aim) * .8));
+    if (v.paused && ahead > aim * .8) v.play().catch(() => { });
+    if (++n % 40 === 0) { aim = Math.max(least, aim - .05); if (v.currentTime > 12) { buffer.remove(0, v.currentTime - 6); await idle(); } }
+  };
 }
 let watching = store.get('eye') !== 'off', thirds = store.get('lines') === 'on', player = null, failed = 0, seenPicture = false;
-function say(...what) { fill($('#viewtext'), what.map(x => x && typeof x === 'string' ? el('p', {}, x) : x)); lines(); }
+function say(...what) { fill($('#viewtext'), what.map(x => x && typeof x === 'string' ? el('p', {}, x) : x)); lines(); }      /* over the live picture */
 const lines = () => { $('#lines').hidden = !thirds || !player || !!$('#viewtext').childElementCount; };
-function stopPreview(text = '') {
+function stopPreview(...what) {
   const old = player;
   player = null;
-  if (old) { if (old.pause) { const url = old.src; old.pause(); old.removeAttribute('src'); old.load(); if (url.startsWith('blob:')) URL.revokeObjectURL(url); } old.remove(); }
-  say(text);
+  if (old) { if (old.report) old.report(); if (old.stop) old.stop(); old.remove(); }
+  say(...what);
 }
 const here = () => WIDE.matches || tab === 'shoot';
+let coded = !!(window.isSecureContext && window.VideoDecoder);      /* false after its first mistake */
 async function preview() {
   if (!cam || !here() || document.hidden) return;
   if (cam.rec) { stopPreview(); return tick(); }
-  if (!watching) return stopPreview('即時畫面已關閉，比較省電');
+  if (!watching) return stopPreview('即時畫面已關閉，比較省電', button('打開', () => watch(true)));
   if (cam.mode > 3) return;
-  if (DEMO) { stopPreview(); player = demo.picture(); $('#view').prepend(player); lines(); return; }
+  if (DEMO) { stopPreview(); player = demo.picture(); $('#view').prepend(player); $('#view').style.setProperty('--shape', demo.shape()); lines(); return; }
   stopPreview('即時畫面準備中…');
-  const v = player = el('video', { playsinline: true, muted: true, autoplay: true, 'aria-hidden': true });
-  v.muted = true;
+  const v = player = coded ? el('canvas', { 'aria-hidden': true }) : el('video', { playsinline: true, muted: true, 'aria-hidden': true }), wanted = () => v === player, feed = reel();
+  let facts = null, what = null;
+  v.muted = true; v.autoplay = !coded && !Source; v.n = coded ? 0 : NaN;      /* counts the pictures; NaN: nobody does */
   $('#view').prepend(v);
-  v.onplaying = () => { if (v === player) { if (!seenPicture) note(`first picture ${v.videoWidth}x${v.videoHeight}, ${(performance.now() / 1000).toFixed(1)} s after opening`); seenPicture = true; failed = 0; if (v.videoWidth) $('#view').style.setProperty('--shape', v.videoWidth / v.videoHeight); say(); } };
+  const first = () => {      /* a picture is there, or one of another size */
+    if (!wanted()) return;
+    v.onframe = null;
+    const [w, h] = extent(v);
+    if (!w) return;
+    if (!seenPicture) note(`first picture ${w}x${h}, ${(performance.now() / 1000).toFixed(1)} s after opening`);
+    seenPicture = true; failed = 0;
+    $('#view').style.setProperty('--shape', w / h);
+    say();
+    if (trial) proven();
+    if (!v.report) setTimeout(() => v.report && v.report(), 15000);
+    v.report = () => { v.report = null; if (facts && facts.pieces > 20) note(`live: ${v.kind} ${w}x${h}, ${(facts.pictures / facts.pieces).toFixed(1)} pictures and ${Math.round(facts.bytes / facts.pieces / 1000)} kB a piece, ${Math.round(facts.ms / facts.pieces)} ms to fetch, then ${Math.round(v.wait)} ms to the screen, late ${v.late}, asked twice ${facts.twice}, skipped ${facts.skipped} of ${facts.pieces + facts.skipped}`); };
+  };
+  v.onplaying = v.onframe = first;
   try {
-    for (let i = 0; i < 40 && v === player && cam && !cam.linux; i++) { if (!i) say('相機還在開機，畫面等一下就來…'); await wait(700); }
-    if (v !== player) return;
+    for (let i = 0; i < 40 && wanted() && cam && !cam.linux; i++) { if (!i) say('相機還在開機，畫面等一下就來…'); await wait(700); }
+    if (wanted()) await bigger();
+    if (!wanted()) return;
     await send('PV', 2);
-    await wait(900);
-    if (Source) await play(v);
-    else await native(v);
+    if (!coded && !Source) return await native(v);
+    const take = coded ? direct(v, wanted) : await byPlayer(v, wanted, feed);
+    await receive(wanted, feed, async (got, f) => {
+      facts = f;
+      if (got.what) { what = got.what; v.onframe = first; }
+      await take(got);
+      if (f.slow > 1) { f.slow = 0; tooSlow(); }
+    });
   } catch (e) {
-    if (v !== player) return;
+    if (!wanted()) return;
     note(`picture: ${e.message}`);
+    if (e.message.startsWith('decoder') && coded) { coded = false; return preview(); }
     if (!cam || cam.rec) return stopPreview();
     if (++failed < 3) { stopPreview('重新接收即時畫面…'); await wait(1200); if (!player && cam && !cam.rec) preview(); }
-    else stopPreview('收不到即時畫面，拍攝不受影響。按右上角的眼睛可以再試');
+    else stopPreview('收不到即時畫面，拍攝不受影響。', button('再試一次', () => { failed = 0; preview(); }));
   }
 }
+const extent = v => [v.videoWidth || v.naturalWidth || v.width, v.videoHeight || v.naturalHeight || v.height];
+
+/* A bigger live picture than the original's (firmware/src/view.py).  It is tried while the camera runs.  Only when it has arrived the card keeps
+   it for every start: should this camera not bear it, everything is as before once it was switched off and on */
+const CLARITY = [['2', '最清晰', '720 線。手機離相機近的時候用'], ['1', '清晰', '480 線，一般都用這個'], ['0', '原廠', '240 線。畫面一直頓的時候用']];
+let trial = null, nudged = false, proving = null;      /* trial: the size that waits for its first picture.  proving: the player that shows it */
+let slow = null;      /* what the Wi-Fi of this place can take, once it did not keep up */
+const clarity = () => slow ?? (store.get('clarity') || '1');
+/* not again by itself when the last trial ended before the picture came and the camera was off since then */
+const boot = () => link.boot || link.key;      /* another one after each start of the camera */
+const another = () => !!link && !!link.view && (link.sent ?? link.view) !== clarity() && (clarity() === '0' || !link.tries || store.get('tried') === boot());
+async function bigger() {
+  if (link && link.view === '0' && link.tries && clarity() !== '0' && store.get('tried') !== boot()) {
+    store.set('clarity', '0');
+    note('view: given up');
+    toast('上次換成清晰的預覽時相機中斷了，先用原廠的。想再試，到設定的「預覽畫質」選');
+  }
+  if (!another()) return;
+  const want = clarity();
+  store.set('tried', boot());
+  try {
+    const got = new TextDecoder().decode(await ask('view=' + want, 9000)).trim();
+    note(`view ${want}: ${got}`);
+    if (got === 'live') { link.sent = trial = want; nudged = false; }
+  } catch (e) { note(`view: ${e.message}`); }
+}
+async function proven() {
+  const size = trial, now = player, high = () => extent(now)[1];
+  if (proving === now) return;
+  proving = now;
+  await wait(1200);
+  if (now === player && size !== '0' && high() < 400 && !nudged && cam && !cam.rec && cam.mode === 0) {      /* the camera has not looked at the new numbers yet: when a resolution is chosen it does */
+    nudged = true;
+    note(`view ${size}: still ${high()} lines`);
+    await send('VV', cam.vv).catch(() => { });
+    await wait(2500);
+  }
+  await wait(1300);
+  if (now !== player || !link || trial !== size) return;      /* gone meanwhile: the next picture asks again */
+  try { await ask(`view=${size},keep`, 9000); trial = null; Object.assign(link, { view: size, tries: 0 }); note(`view ${size}: kept, ${high()} lines`); } catch (e) { note(`view: ${e.message}`); }
+}
+function tooSlow() {      /* more than half of the pieces came too late to be shown */
+  const now = +(link && (link.sent ?? link.view) || 0);
+  note(`too slow for view ${now}`);
+  if (!now || trial) return;
+  slow = String(now - 1);
+  toast('Wi‑Fi 跟不上，即時畫面先調低一級');
+  preview();
+}
 function native(v) {      /* older iPhones have no MediaSource, but play the camera's list by themselves */
+  v.stop = () => { v.pause(); v.removeAttribute('src'); v.load(); };
   return new Promise((_, no) => { v.onerror = v.onended = no; v.src = '/live/amba.m3u8'; v.play().catch(() => { }); });
 }
-function drawEye() {
-  $('#eye').innerHTML = icon(watching ? 'eye' : 'noeye'); $('#eye').setAttribute('aria-pressed', watching);
-  $('#thirds').innerHTML = icon('lines'); $('#thirds').setAttribute('aria-pressed', thirds);
-  lines();
-}
+function watch(on) { watching = on; failed = 0; store.set('eye', on ? 'on' : 'off'); if (!on) rest(); preview(); }
 function rest() { if (player && !DEMO && cam && !cam.rec) send('PV', 0).catch(() => { }); if (!cam || !cam.rec) stopPreview(); }      /* the camera stops sending: saves its battery */
-$('#eye').onclick = () => { watching = !watching || failed > 2; failed = 0; store.set('eye', watching ? 'on' : 'off'); drawEye(); if (!watching) rest(); preview(); };
-$('#thirds').onclick = () => { thirds = !thirds; store.set('lines', thirds ? 'on' : 'off'); drawEye(); if (thirds && $('#lines').hidden) toast('有即時畫面時就會顯示格線'); };
 
 /* ---------- the shooting page ---------- */
-const PICTO = {
-  video: 'M2 5h19v18H2zM22.5 12l9-6v16l-9-6zM6 9h4v3H6z', photo: 'M2 8h7l3-4h9l3 4h8v17H2zM17 21.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z',
-  burst: 'M11 10h20v15H11zM7 6h20v2.5H9.5V21H7zM3 2h20v2.5H5.5V17H3z', lapse: 'M16 2a12 12 0 1 0 0 24 12 12 0 0 0 0-24zm-1.5 4h3v7.3l4.8 3.3-1.7 2.5-6.1-4.2z',
+const battery = (n, part) => `<svg class="bat" viewBox="0 0 34 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h30v5h4v8h-4v5H0zM2 2v14h26V2z"/>${n === 4 ? '<path d="M17 3 9 10h5l-2 5 8-7h-5z"/>' : part ? `<path d="M4 4h${(22 * part / 100).toFixed(1)}v10H4z"/>` : [0, 1, 2].filter(i => n > i).map(i => `<path d="M${4 + i * 8} 4h6v10h-6z"/>`).join('')}</svg>`;
+let level = 0, shown = '', seenKey = '', was = null, photos0 = 0;      /* level: the percentage on show; the camera's own wavers by one */
+const due = key => key in wish && wish[key] !== cam[key] ? ' wait' : '';
+const pickHold = () => choose('按住快門', '按住相機上的快門時', [[0, '拍一張'], [3, '每秒 3 張'], [5, '每秒 5 張'], [10, '每秒 10 張']], state().hold, v => put('CS', 'hold', v));
+/* the big numbers of each mode: value, unit, name, what a tap opens, whose answer it waits for */
+const CELLS = {
+  0: c => { const f = format(c.vv) || { d: '--', u: '' }; return [[f.d, f.u, '解析度', pickFormat, 'vv'], [FPS[c.fs] || '--', '', '張/秒', pickFps, 'fs'], [FOV[c.fov] || '--', '', '視角', pickFov, 'fov']]; },
+  1: c => [...SIZE(c), [c.hold || '單張', c.hold ? '張/秒' : '', '按住快門', pickHold, 'hold']],
+  2: c => { const [n, s] = BURST[c.burst] || ['--', '--']; return [[n, '張', '一次拍', pickBurst, 'burst'], [s, '秒', '拍完', pickBurst, 'burst'], SIZE(c)[0]]; },
+  3: c => [[(EVERY.find(x => x[0] === c.every) || [0, '--'])[1], '秒', '拍一張', pickEvery, 'every'], ...SIZE(c)],
 };
-const picto = n => `<svg class="lcdicon" viewBox="0 0 34 28" aria-hidden="true"><path fill-rule="evenodd" d="${PICTO[n]}"/></svg>`;
-const battery = n => `<svg class="bat" viewBox="0 0 34 18" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h30v5h4v8h-4v5H0zM2 2v14h26V2z"/>${n === 4 ? '<path d="M17 3 9 10h5l-2 5 8-7h-5z"/>' : [0, 1, 2].map(i => `<path d="M${4 + i * 8} 4h6v10h-6z" ${n > i ? '' : 'opacity=".09"'}/>`).join('')}</svg>`;
-function cell(value, label, say, act, cls = '') { return el(act ? 'button' : 'div', { class: 'cell ' + cls, onclick: act, role: say && !act ? 'img' : null, 'aria-label': say }, el('span', { class: 'big', html: value }), el('span', {}, label)); }
-function selftest() {      /* like the real screen: every segment on while it starts */
-  fill($('#lcd'), el('div', { class: 'row' }, cell(picto('video'), '　', '讀取中'), cell(seg('8888'), '　', null, null, 'wide'), cell(seg('888', 'mid'), '　', null)), el('div', { class: 'row' }, cell(battery(3), '', null)));
+const SIZE = c => { const [n, view] = PHOTO[c.photo] || ['--', '--']; return [[n, 'MP', '照片尺寸', pickPhoto, 'photo'], [view, '', '視角', pickPhoto, 'photo']]; };
+const cells = (all, still) => all.map(([value, unit, name, act, key]) => el(still ? 'div' : 'button', { class: 'cell' + (still ? '' : due(key)), onclick: still ? null : act }, el('b', {}, String(value), unit ? el('small', {}, unit) : null), el('small', {}, name)));
+const SHORTCUTS = c => [
+  [delay ? `${delay} 秒` : '定時', 'later', !!delay, turnDelay, delay ? `按快門後倒數 ${delay} 秒` : '倒數自拍'],
+  ['點測光', 'spot', !!c.spot, async () => { if (await put('EX', 'spot', c.spot ? 0 : 1) && !c.spot) toast('以畫面正中央決定亮度。從暗處往亮處拍時用'); }, '', 'spot'],
+  ['倒著裝', 'flip', c.flip, async () => { if (await put('UP', 'flip', !c.flip) && !c.flip) toast('相機倒過來裝也會拍成正的'); }, '', 'flip'],
+  ['更多', 'dots', null, more],
+];
+function blank() {      /* the page while no camera answers */
+  shown = '';
+  fill($('#top'), el('span'), el('b', {}, 'HERO3 Black'), el('span'));
+  fill($('#modes'), MODES.map(([, name]) => el('button', { disabled: true }, name)));
+  fill($('#usual'), el('div', { id: 'cells' }, cells([['--', '', '解析度'], ['--', '', '張/秒'], ['--', '', '視角']], true)), el('div', { id: 'keys' }, SHORTCUTS({}).map(([name, i]) => el('button', { disabled: true, html: icon(i) + `<span>${name}</span>` }))));
+  fill($('#tags'));
 }
-let shown = '', seenKey = '', was = null, photos0 = 0, strip = -1;
-const due = (...keys) => keys.some(k => k in wish && wish[k] !== cam[k]) ? ' wait' : '';
-/* under the screen: one tap for what is changed most in each mode.  [name, small print, chosen, what to do] */
-const QUICK = {
-  0: c => SETUPS.map(s => { const g = format(s.vv), fs = pal(s.fs); return [s.name, `${g.d}${g.u} ${FPS[fs]} 張`, c.vv === s.vv && c.fs === fs && (c.fov === s.fov || !g.fov), () => setVideo(s)]; }),
-  1: c => [5, 4, 6, 3].map(v => [PHOTO[v][0] + '00 萬', PHOTO[v][1] === '寬' ? '廣角' : '中視角', c.photo === v, () => put('PR', 'photo', v)]),
-  2: c => BURST.map(([n, s], i) => [`${n} 張`, `${s} 秒內拍完`, c.burst === i, () => put('BU', 'burst', i)]),
-  3: c => EVERY.map(([v, n]) => [`每 ${n} 秒`, LAPSE[v], c.every === v, () => put('TI', 'every', v)]),
-};
 function draw() {
   if (!cam) return;
-  const c = state(), now = JSON.stringify([cam, wish]);
+  const c = state(), now = JSON.stringify([cam, wish, delay]);
   if (now === shown) return;
   shown = now;
-  const m = MODES.find(x => x[0] === c.mode) || MODES[0], f = format(c.vv), key = f => c.rec ? null : f;
-  const top = [cell(picto(m[2]), m[1], '模式 ' + m[1], null, 'kind' + due('mode'))];
-  if (c.nocard) top.push(cell(seg('----'), '沒有記憶卡', '沒有記憶卡', null, 'wide'));
-  else if (c.mode === 1) { const p = PHOTO[c.photo] || ['--', '', '']; top.push(cell(seg(p[0]) + 'MP', '照片尺寸', '照片尺寸 ' + p[2], key(pickPhoto), 'wide' + due('photo')), cell(p[1], '視角', '視角 ' + p[1], key(pickPhoto), due('photo'))); }
-  else if (c.mode === 2) { const b = BURST[c.burst] || ['-', '-']; top.push(cell(seg(b[0]) + '張', '一次拍', `${b[1]} 秒拍 ${b[0]} 張`, key(pickBurst), 'wide' + due('burst')), cell(seg(b[1], 'mid') + '秒', '時間', null, key(pickBurst), due('burst'))); }
-  else if (c.mode === 3) { const e = EVERY.find(x => x[0] === c.every) || ['', '-']; top.push(cell(seg(e[1]) + '秒', '拍一張', `每 ${e[1]} 秒拍一張`, key(pickEvery), 'wide' + due('every'))); }
-  else top.push(cell(seg(f ? f.d : '----') + (f ? f.u : ''), f ? f.r : '', f ? `解析度 ${f.px}` : '解析度', key(pickFormat), 'wide' + due('vv')), cell(seg(FPS[c.fs] || '--', 'mid'), '張／秒', `每秒 ${FPS[c.fs]} 張`, key(pickFps), due('fs')), cell(FOV[c.fov] || '寬', '視角', '視角 ' + FOV[c.fov], key(pickFov), due('fov')));
-  const tags = [c.mode === 0 && c.protune && 'Protune', c.mode === 0 && c.loop && '循環', c.spot && '點測光', c.flip && '倒掛', c.one && '一鍵'].filter(Boolean).slice(0, 2);
-  const low = [cell(battery(c.bat), '', c.bat === 4 ? '充電中' : `電力 ${c.bat} 格`, null, c.bat === 0 ? 'empty' : '')];
-  low.push(c.nocard ? cell('', '', '沒有記憶卡', null, 'wide') : cell(seg(c.mode === 0 ? c.minutes : c.left, 'low') + (c.mode === 0 ? '分' : '張'), '還能拍', `還能拍 ${c.mode === 0 ? c.minutes + ' 分鐘' : c.left + ' 張'}`, null, 'wide'));
-  low.push(cell(tags.map(x => `<i class="tag">${x}</i>`).join('') || icon('gear'), '更多', '更多設定' + (tags.length ? '，' + tags.join('、') : ''), key(more), due('protune', 'loop', 'spot', 'flip', 'one')));
-  renew($('#lcd'), el('div', { class: 'row' }, top), el('div', { class: 'row' }, low));
-  const bar = $('#setups');
-  renew(bar, QUICK[m[0]](c).map(([name, small, on, act]) => el('button', { 'aria-pressed': on, disabled: c.rec, onclick: () => on || act() }, name, el('small', {}, small))));
-  if (strip !== m[0]) { strip = m[0]; const on = $('[aria-pressed=true]', bar); bar.scrollLeft = on ? on.offsetLeft - 60 : 0; }
+  if (!$('#cells')) blank();
+  if (!c.power) level = 0; else if (Math.abs(c.power - level) > 1) level = c.power;
+  const m = MODES.find(x => x[0] === c.mode) || MODES[0], left = c.nocard ? '沒有記憶卡' : m[0] ? `剩 ${c.left} 張` : c.minutes < 180 ? `剩 ${c.minutes} 分` : `剩 ${c.minutes / 60 | 0} 小時`;
+  fill($('#top'), el('span', { class: c.bat ? '' : 'empty', role: 'img', 'aria-label': (c.bat === 4 ? '充電中，' : '') + (level ? `電量 ${level}%` : `電量 ${c.bat} 格`), html: battery(c.bat, level) + (level ? level + '%' : '') }), el('b', {}, 'HERO3 Black'), el('span', {}, left));
+  renew($('#cells'), cells(CELLS[m[0]](c), c.rec));
+  renew($('#keys'), SHORTCUTS(c).map(([name, i, on, act, say, key]) => el('button', { 'aria-pressed': on, 'aria-label': say || null, class: key ? due(key) : null, disabled: c.rec, html: icon(i) + `<span>${name}</span>`, onclick: act })));
   renew($('#modes'), MODES.map(([v, name]) => el('button', { 'aria-pressed': c.mode === v, disabled: c.rec, onclick: () => setMode(v) }, name)));
+  tags();
   document.body.classList.toggle('recording', c.rec);
   $('#shutter').setAttribute('aria-label', c.rec ? '停止' : c.mode === 0 ? '開始錄影' : c.mode === 3 ? '開始縮時' : '拍照');
   if (was !== null && was !== c.rec) { if (c.rec) photos0 = c.photos; else newest(1200); preview(); }
   was = c.rec;
-  const seen = JSON.stringify({ ...c, time: 0, minutes: 0, left: 0, photos: 0, videos: 0, bat: 0, busy: 0, preview: 0 });
+  const seen = JSON.stringify({ ...c, time: 0, minutes: 0, left: 0, photos: 0, videos: 0, bat: 0, power: 0, busy: 0, preview: 0 });
   if (seen !== seenKey) { seenKey = seen; refresh(); }
+}
+function tags() {      /* on the picture: what is on although no button of this page shows it */
+  const c = cam && state();
+  fill($('#tags'), toning ? cam && cam.rec ? '' : el('i', {}, toning.hint) : c ? [c.mode === 0 && c.protune && 'Protune', c.mode === 0 && c.loop && '循環錄影', c.one && '一鍵錄影'].filter(Boolean).map(x => el('i', {}, x)) : '');
 }
 function refresh() {
   if ($('#sheet').open && alive) alive(true);
@@ -974,7 +1247,7 @@ function tick() {      /* while recording the camera sends no picture, so its pl
   clearTimeout(ticker);
   if (!cam || !cam.rec || !here()) return;
   const ms = Math.max(0, Date.now() - began), s = ms / 1000 | 0, h = s / 3600 | 0, n = cam.photos - photos0;
-  say(el('div', { class: 'clock', role: 'timer' }, el('span', { html: '<i class="led"></i>' + seg((h ? h + ':' : '') + two((s / 60 | 0) % 60) + ':' + two(s % 60)) }),
+  say(el('div', { class: 'clock', role: 'timer' }, el('b', {}, el('i'), (h ? h + ':' : '') + two((s / 60 | 0) % 60) + ':' + two(s % 60)),
     el('p', {}, cam.mode === 3 ? n > 0 ? `縮時中，已拍 ${n} 張` : '縮時中' : cam.loop ? '循環錄影，舊的會自動蓋掉' : `還能錄 ${cam.minutes} 分鐘`)));
   ticker = setTimeout(tick, 1010 - ms % 1000);
 }
@@ -988,7 +1261,7 @@ async function press() {
   while (counting === end) {
     const n = Math.ceil((end - Date.now()) / 1000);
     if (n <= 0) break;
-    if (n !== drawn) fill($('#count'), el('div', { html: seg(drawn = n) }));
+    if (n !== drawn) fill($('#count'), String(drawn = n));
     await wait(40);
   }
   const go = counting === end;
@@ -1016,28 +1289,58 @@ async function fire() {
   finally { firing = false; document.body.classList.remove('firing'); }
 }
 $('#shutter').onclick = press;
-function drawDelay() {
-  const b = $('#delay');
-  fill(b, delay ? [el('b', {}, delay), el('small', {}, '秒')] : el('i', { html: icon('later') }));
-  b.setAttribute('aria-pressed', !!delay);
-  b.setAttribute('aria-label', delay ? `倒數 ${delay} 秒後拍` : '倒數自拍，目前關閉');
-}
-$('#delay').onclick = () => {
+function turnDelay() {
   if (counting) { counting = 0; return; }
   delay = { 0: 3, 3: 10 }[delay] || 0;
   store.set('delay', delay);
-  drawDelay();
+  draw();
   toast(delay ? `按快門後倒數 ${delay} 秒才拍` : '倒數已關閉');
-};
+}
 addEventListener('keydown', e => {      /* at the PC the space bar is the shutter */
-  if (e.code === 'Space' && !e.repeat && cam && !/^(INPUT|BUTTON|SELECT|VIDEO|A)$/.test(e.target.tagName) && !$('dialog[open]')) { e.preventDefault(); press(); }
+  if (e.code === 'Space' && !e.repeat && cam && !/^(INPUT|BUTTON|SELECT|VIDEO|CANVAS|A)$/.test(e.target.tagName) && !$('dialog[open]')) { e.preventDefault(); press(); }
 });
 
+/* what is on the card.  The web server's own folder pages answer at once.  The camera's list program is only the second way: asked again
+   before the last answer is finished, or after a break, it says "420" for up to 45 seconds */
+let listing = null;
+const listMedia = () => listing = listing || readCard().finally(() => { listing = null; });
+async function readCard() {
+  if (DEMO) return sortMedia(demo.media());
+  const began = Date.now(), said = (how, list) => { note(`album: ${how}, ${list.length} items, ${((Date.now() - began) / 1000).toFixed(1)} s`); return list; };
+  let why = 'empty';
+  try { const list = sortMedia(await folders()); if (list.length || !cam || !(cam.photos + cam.videos)) return said('folders', list); } catch (e) { why = e.message; }
+  for (note(`album: folders ${why}`); ;) {
+    try { return said('list', sortMedia((await get('/gp/gpMediaList', 130000, { as: 'json' })).media)); }
+    catch (e) { if (e.message !== 'HTTP 420' || Date.now() - began > 150000 || !cam || cam.rec) { note(`album: list ${e.message}`); throw e; } }
+    await wait(4000);
+  }
+}
+async function folders() {      /* in the form that the list program has */
+  const read = async at => { const page = await insist(() => get(at, 20000, { as: 'text' })); if (!/dirlist|class="link"/.test(page)) throw new Error('no folder page'); return inside(page); };
+  const out = [];
+  for (const { n: d } of await read('/videos/DCIM/')) if (/^\d{3}\w{5}$/.test(d)) out.push({ d, fs: grouped(await read(`/videos/DCIM/${d}/`)) });
+  return out;
+}
+const inside = page => page.split(/<tr[\s>]/).flatMap(row => {      /* sizes come rounded: 34M, 8.1K */
+  const name = /class="link" href="([^"?]+)"/.exec(row), said = (/<td class="size">([^]*?)<\/td>/.exec(row) || ['', ''])[1].replace(/<[^>]*>|\s/g, ''), [, n, unit] = /^([\d.]+)([KMGT]?)/i.exec(said) || [0, 0, ''];
+  return name ? [{ n: decodeURIComponent(name[1]).replace(/\/$/, ''), s: Math.round(n * 1024 ** ' KMGT'.indexOf(unit.toUpperCase() || ' ')) }] : [];
+});
+function grouped(files) {      /* G0010004.JPG to G0010033.JPG are one burst or time lapse */
+  const out = [], sets = {}, low = new Set(files.filter(f => /\.LRV$/i.test(f.n)).map(f => f.n.slice(0, 8).toUpperCase()));
+  for (const { n, s } of files.sort((a, b) => a.n < b.n ? -1 : 1)) {
+    const g = /^G(\d{3})(\d{4})\.JPG$/i.exec(n);
+    if (g) {
+      const e = sets[g[1]], i = +g[2];
+      if (!e) out.push(sets[g[1]] = { n, g: +g[1], b: i, l: i, s, t: 'b', m: [] });
+      else { while (++e.l < i) e.m.push(e.l); e.s += s; }
+    } else if (/\.(JPG|MP4)$/i.test(n)) out.push({ n, s, ls: low.has(n.slice(0, 8).toUpperCase()) ? 1 : -1 });
+  }
+  return out;
+}
 /* the newest shot, next to the shutter */
-const listMedia = async () => sortMedia(DEMO ? demo.media() : (await get('/gp/gpMediaList', 30000, { as: 'json' })).media);
 function drawLast() {
   const v = media && media[0];
-  fill($('#last'), el('i', { html: icon('album') }), v ? el('img', { alt: '', src: thumb(v), onerror: e => e.target.remove() }) : '');
+  fill($('#last'), v ? '' : el('i', { html: icon('album') }), v ? el('img', { alt: '', src: thumb(v), onerror: e => { const other = thumb2(v), i = e.target; if (other && !i.dataset.second) { i.dataset.second = 1; i.src = other; } else i.remove(); } }) : '');
 }
 $('#last').onclick = () => {
   if (cam && cam.rec) return toast('停止錄影後就能看');
@@ -1052,6 +1355,7 @@ async function newest(ms) {
   for (let i = 0; i < 60 && cam && !cam.linux; i++) await wait(700);
   if (me !== asked || !cam || cam.rec) return;
   try { media = await listMedia(); } catch { return; }
+  if (!cam) return;
   drawLast();
   if (!$('#album').hidden && !picked) drawAlbum();
   const v = media[0];
@@ -1064,7 +1368,9 @@ function sheet(title, note, ...body) {
   const d = $('#sheet');
   alive = null;
   renew(d, el('h2', {}, title), note ? el('p', {}, note) : '', ...body);
+  d.className = '';
   if (!d.open) d.showModal();
+  bubbleTo();
   d.scrollTop = 0;
 }
 function panel(title, body) {
@@ -1082,9 +1388,9 @@ $('#sheet').addEventListener('click', e => { if (e.target === $('#sheet')) close
 $('#media').onclose = () => { fill($('#media')); viewing = null; hold(); };
 function choose(title, note, options, now, done) {      /* back to the sheet it was called from, if there was one */
   const from = alive;
-  sheet(title, note, el('div', { role: 'radiogroup', 'aria-label': title, style: 'margin-top:10px' }, options.map(([v, name, small]) => el('button', { class: 'pick', role: 'radio', 'aria-checked': v === now, onclick: () => { if (from) from(); else closeSheet(); if (v !== now) done(v); } }, el('span', {}, name, small ? el('small', {}, small) : null)))));
+  sheet(title, note, el('div', { role: 'radiogroup', 'aria-label': title, style: 'margin-top:10px' }, options.map(([v, name, small]) => el('button', { class: 'pick', role: 'radio', 'aria-checked': v === now, onclick: () => { if (from) from(); else closeSheet(); if (v !== now) done(v); } }, el('span', {}, name, small ? el('small', {}, small) : null), el('i', { html: icon('check') })))));
 }
-function sure(title, note, yes, act, bad = true) { sheet(title, note, el('div', { class: 'btns' }, el('button', { class: 'btn ' + (bad ? 'bad' : 'main'), onclick: () => { closeSheet(); act(); } }, yes), el('button', { class: 'btn', onclick: closeSheet }, '取消'))); }
+function sure(title, note, yes, act, bad = true) { sheet(title, note, el('div', { class: 'btns' }, el('button', { class: 'btn' + (bad ? '' : ' main'), onclick: () => { closeSheet(); act(); } }, yes), el('button', { class: 'btn', onclick: closeSheet }, '取消'))); }
 function chips(options, now, pick) {
   const e = el('div', { class: 'chips' }), paint = v => fill(e, options.map(([x, n]) => el('button', { class: 'chip', 'aria-pressed': x === v, onclick: () => { pick(x); paint(x); } }, n)));
   paint(now);
@@ -1103,33 +1409,36 @@ function pickFps() {
   if (!f || f.fs.length < 2) return pickFormat();
   choose(`${f.d}${f.u} 每秒張數`, '', f.fs.map(v => [pal(v), `${FPS[pal(v)]} 張`, RATE[v]]), c.fs, v => setVideo({ vv: f.vv, fs: f.fs.find(x => pal(x) === v), fov: c.fov }));
 }
+/* another resolution: the pictures per second stay as they are if it has them, or change as little as possible */
+const nearest = (vv, fs) => { const far = v => Math.abs(FPS[pal(v)] - FPS[fs]); return format(vv).fs.reduce((a, b) => far(b) < far(a) ? b : a); };
 function pickFormat() {
-  const c = state(), hidden = !$('#setups').offsetHeight;      /* held sideways there is no room for the row of set-ups: they are here then */
-  sheet('解析度和每秒張數', c.protune ? 'Protune 開著，不支援的組合會先幫你關掉 Protune。' : '',
-    hidden ? el('div', { class: 'chips', style: 'margin:12px 0 6px' }, QUICK[0](c).map(([name, , on, act]) => el('button', { class: 'chip', 'aria-pressed': on, onclick: () => { closeSheet(); if (!on) act(); } }, name))) : '',
-    FORMATS.map(f => el('div', { class: 'format' },
-      el('div', { class: 'name', html: seg(f.d) + f.u }),
-      el('div', { class: 'chips' }, f.fs.map(fs => el('button', { class: 'chip', 'aria-pressed': c.vv === f.vv && c.fs === pal(fs), 'aria-label': `${f.px} 每秒 ${FPS[pal(fs)]} 張`, onclick: () => { closeSheet(); setVideo({ vv: f.vv, fs, fov: c.fov }); } }, FPS[pal(fs)]))),
-      el('div', { class: 'txt' }, el('b', {}, `${f.r}　${f.px}`), `　${f.t}`))));
+  const c = state();
+  choose('解析度', c.protune ? 'Protune 開著，不支援的組合會先幫你關掉它。' : '', FORMATS.map(f => [f.vv, `${f.d}${f.u} ${f.r}`, `${f.px}，${f.t}`]), c.vv, async vv => {
+    const fs = nearest(vv, c.fs);
+    if (await setVideo({ vv, fs, fov: c.fov }) && pal(fs) !== c.fs) toast(`這個解析度改用每秒 ${FPS[pal(fs)]} 張`);
+  });
 }
 function more() {      /* everything else that belongs to the mode the camera is in */
-  panel('更多設定', () => {
-    const c = state(), use = profiles && profiles.find(p => p.id === link.use), spot = flip('點測光', '從車內或暗處往亮處拍時打開，以畫面正中央決定亮度', 'spot', 'EX');
-    const size = row('照片尺寸', '', (PHOTO[c.photo] || ['', '', '—'])[2], pickPhoto);
-    return [...{
-      0: () => [flip('Protune', '保留更多亮部和暗部，顏色偏平，適合自己調色', 'protune', 'PT', protune),
-        c.protune ? list('白平衡', '', '', [[0, '自動'], [1, '3000K 燈泡'], [2, '5500K 日光'], [3, '6500K 陰天'], [4, '原始，不調整']], 'wb', 'WB') : null, spot,
+  panel('更多', () => {
+    const c = state(), use = profiles && profiles.find(p => p.id === link.use), again = act => () => { act(); refresh(); };
+    return [
+      c.mode === 0 ? el('div', { class: 'chips setups', 'aria-label': '一鍵設定' }, SETUPS.map(s => {
+        const f = format(s.vv), fs = pal(s.fs), on = c.vv === s.vv && c.fs === fs && (c.fov === s.fov || !f.fov);
+        return el('button', { class: 'chip', 'aria-pressed': on, onclick: () => { closeSheet(); if (!on) setVideo(s); } }, s.name, el('small', {}, `${f.d}${f.u}，${FPS[fs]} 張`));
+      })) : null,
+      toggler('即時畫面', '關掉比較省相機的電', watching, again(() => watch(!watching))),
+      toggler('構圖格線', '', thirds, again(() => { thirds = !thirds; store.set('lines', thirds ? 'on' : 'off'); lines(); })),
+      ...c.mode ? [] : [flip('Protune', '保留更多亮部和暗部，顏色偏平，適合自己調色', 'protune', 'PT', protune),
+        c.protune ? list('白平衡', '', '', [[0, '自動'], [1, '3000K 燈泡'], [2, '5500K 日光'], [3, '6500K 陰天'], [4, '原始，不調整']], 'wb', 'WB') : null,
         canLoop(c) ? list('循環錄影', '只留最後這段時間，舊的自動蓋掉', '', [[0, '關'], [1, '5 分鐘'], [2, '20 分鐘'], [3, '60 分鐘'], [4, '120 分鐘'], [5, '錄到滿再覆蓋']], 'loop', 'LO', '記憶卡空間不夠這個長度，選短一點或先清空')
           : row('循環錄影', '這個解析度不能循環。改用 1080，並關掉 Protune', '關', () => toast('先改成 1080，並關掉 Protune')),
         list('錄影時順便拍照', c.pn && !canSnap(c) ? '目前的設定不會拍。要 1080（24、30 張）、1440（24 張）或 720（60 張），並關掉 Protune 和循環錄影' : '每隔幾秒存一張照片', '', [[0, '關'], [1, '每 5 秒'], [2, '每 10 秒'], [3, '每 30 秒'], [4, '每 60 秒']], 'pn', 'PN')],
-      1: () => [size, list('按住快門', '按住相機上的快門時', '', [[0, '拍一張'], [3, '每秒 3 張'], [5, '每秒 5 張'], [10, '每秒 10 張']], 'hold', 'CS'), spot],
-      2: () => [size, spot], 3: () => [size, spot],
-    }[c.mode](), flip('相機倒著裝', '畫面轉 180 度', 'flip', 'UP'), row('畫面調校', proof(use), use ? use.name : link.use || '原廠', pickProfile)];
+      row('畫面調校', proof(use), use ? use.name : link.use || '原廠', pickProfile)];
   });
 }
 
 /* ---------- album ---------- */
-let media = null, kind = 'all', picked = null, viewing = null;      /* picked: the chosen ones while choosing several */
+let media = null, kind = 'all', picked = null, viewing = null, reading = 0;      /* picked: the chosen ones while choosing several */
 const size = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 function sortMedia(list) {
   const out = [], first = {};
@@ -1155,22 +1464,28 @@ async function readAlbum(force) {
   if (cam && cam.rec) return $('#albumtext').textContent = '錄影中，停止後就能看相簿。';
   picked = null;
   mark();
-  try { media = await listMedia(); drawLast(); drawAlbum(); }
-  catch { $('#albumtext').textContent = '讀不到相簿。確認相機還開著，再按右上角重新讀取。'; }
+  const me = ++reading, slow = setInterval(() => { if (me === reading) $('#albumtext').textContent = cam && !cam.linux ? '相機還在開機，等一下就好…' : '相機正在整理清單，東西多的時候要等一下…'; }, 4000);
+  try {
+    for (let i = 0; i < 60 && cam && !cam.linux; i++) await wait(700);
+    media = await listMedia();
+    if (me === reading) { drawLast(); drawAlbum(); }
+  } catch { if (me === reading) $('#albumtext').textContent = '讀不到相簿。確認相機還開著，再按右上角重新讀取。'; }
+  finally { clearInterval(slow); }
 }
 const thumbs = [];
 let working = 0;
 function pump() {
   while (working < 2 && thumbs.length) {
-    const [img, src] = thumbs.shift();
+    const [img, src] = thumbs.shift(), other = img.dataset.other;
     if (!img.isConnected) continue;
     working++;
-    img.onload = img.onerror = e => { working--; img.onload = img.onerror = null; if (e.type === 'error') img.remove(); pump(); };      /* without a picture the size is enough */
+    img.onload = img.onerror = e => { if (e.type === 'error' && other && img.src !== new URL(other, location).href) { img.src = other; return; } working--; img.onload = img.onerror = null; if (e.type === 'error') img.remove(); pump(); };      /* without a picture the size is enough */
     img.src = src;
   }
 }
 const seen = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { seen.unobserve(e.target); thumbs.push([e.target, e.target.dataset.src]); } pump(); }, { rootMargin: '200px' });
-const thumb = (v, n = v.n) => DEMO ? demo.thumb(v, n) : `/gp/gpMediaMetadata?p=/${v.d}/${n}`;
+const thumb = (v, n = v.n) => DEMO ? demo.thumb(v, n) : /\.MP4$/i.test(n) ? `/videos/DCIM/${v.d}/${n.replace(/MP4$/i, 'THM')}` : `/gp/gpMediaMetadata?p=/${v.d}/${n}`;
+const thumb2 = v => DEMO || v.kind !== 'video' ? null : `/gp/gpMediaMetadata?p=/${v.d}/${v.n}`;      /* the camera's program takes it out of the film */
 const file = (v, n) => DEMO ? demo.file(v, n) : `/videos/DCIM/${v.d}/${n}`;
 const shownMedia = () => (media || []).filter(v => kind === 'all' || v.kind === kind);
 function drawAlbum() {
@@ -1179,7 +1494,7 @@ function drawAlbum() {
   $('#albumtext').hidden = list.length > 0;
   $('#albumtext').textContent = media.length ? '這裡沒有。' : '還沒有東西。回到拍攝，按下快門試試。';
   fill($('#grid'), list.map(v => {
-    const img = el('img', { alt: '', 'data-src': thumb(v) });
+    const img = el('img', { alt: '', 'data-src': thumb(v), 'data-other': thumb2(v) });
     let timer = 0, long = false;      /* a long press starts choosing several, like in every gallery */
     seen.observe(img);
     return el('button', { class: 'shot', 'aria-label': `${v.kind === 'video' ? '影片' : '照片'} ${v.n}`,
@@ -1198,7 +1513,7 @@ function mark() {
   $('#pick').textContent = picked ? '取消' : '選取';
   $('#bulk').hidden = !picked;
   if (!picked) return;
-  const get = button(PHONE ? '存到手機' : '下載', () => { save(all); picked = null; mark(); }, 'main small'), bin = button('刪除', () => sure(`刪除 ${n} 個檔案？`, '從記憶卡刪掉就救不回來了。', '刪除', () => remove(all)), 'bad small');
+  const get = button(PHONE ? '存到手機' : '下載', () => { save(all); picked = null; mark(); }, 'main small'), bin = button('刪除', () => sure(`刪除 ${n} 個檔案？`, '從記憶卡刪掉就救不回來了。', '刪除', () => remove(all)), 'small');
   get.disabled = bin.disabled = !n;
   renew($('#bulk'), el('p', {}, n ? `${n} 個，${size(all.reduce((x, v) => x + v.size, 0))}` : '點選要的照片和影片'), button(whole ? '全不選' : '全選', () => { picked = new Set(whole ? [] : list); mark(); }, 'small'), get, bin);
 }
@@ -1218,7 +1533,7 @@ function open(v, k = 0) {
         : el('input', { type: 'range', min: 0, max: v.names.length - 1, value: k, 'aria-label': '第幾張', oninput: e => { stage.src = thumb(v, v.names[+e.target.value]); }, onchange: e => open(v, +e.target.value) }) : null,
       PHONE ? el('button', { class: 'btn', html: icon('down') + '存到手機', onclick: () => save([v]) }) : el('a', { class: 'btn', href: src, download: v.names[k], html: icon('down') + '下載' }),
       link && link.pc ? el('button', { class: 'btn', html: icon('wand') + (v.kind === 'video' ? '防抖' : v.group ? '合成' : '拉直'), onclick: () => { d.close(); fromAlbum(v); } }) : null,
-      el('button', { class: 'btn bad', html: icon('bin') + (v.group ? '刪除整組' : '刪除'), onclick: () => sure(v.group ? `刪除這組 ${v.names.length} 張照片？` : `刪除 ${v.n}？`, '從記憶卡刪掉就救不回來了。', '刪除', () => remove([v])) })));
+      el('button', { class: 'btn', html: icon('bin') + (v.group ? '刪除整組' : '刪除'), onclick: () => sure(v.group ? `刪除這組 ${v.names.length} 張照片？` : `刪除 ${v.n}？`, '從記憶卡刪掉就救不回來了。', '刪除', () => remove([v])) })));
   if (!d.open) d.showModal();
   hold();
 }
@@ -1265,7 +1580,424 @@ async function remove(list) {
   readAlbum(true);
 }
 $('#reload').innerHTML = icon('again');
+$('#leavealbum').innerHTML = icon('back');
+$('#leavealbum').onclick = () => go('shoot');
 $('#reload').onclick = () => readAlbum(true);
+
+/* ---------- colour looks ---------- */
+/* A look is a handful of numbers.  grader() turns them into a function, colour in, colour out, each 0..1 as on a screen */
+const { grader, clamp } = (() => {
+  const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+  const light = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, shown = v => v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055;
+  const lab = (r, g, b) => {      /* OKLab, Björn Ottosson 2020: brightness, green to red, blue to yellow */
+    const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+    return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s];
+  };
+  const rgb = (L, a, b) => {
+    const l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s];
+  };
+  function curve(points) {      /* through all points, smooth and never falling (Fritsch and Carlson 1980) */
+    const n = points.length, x = points.map(p => p[0]), y = points.map(p => p[1]), d = [], m = [];
+    for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i]));
+    for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+    return v => {
+      let i = 0;
+      while (i < n - 2 && v > x[i + 1]) i++;
+      const h = x[i + 1] - x[i], t = clamp((v - x[i]) / h), u = 1 - t;
+      return y[i] * (1 + 2 * t) * u * u + h * m[i] * t * u * u + y[i + 1] * t * t * (3 - 2 * t) - h * m[i + 1] * t * t * u;
+    };
+  }
+  const logit = v => Math.log(v / (1 - v)), MIDDLE = logit(.44), RAD = Math.PI / 180, ROUND = 2 * Math.PI;
+  function grader(look, own) {      /* own: what was moved by hand, -1..1 each, strength 0..1 */
+    const o = { strength: 1, bright: 0, contrast: 0, light: 0, dark: 0, fade: 0, colour: 0, warm: 0, tint: 0, ...own };
+    const base = curve(look.curve || [[0, 0], [1, 1]]), steep = 1 + o.contrast * (o.contrast > 0 ? .55 : .45), fade = .1 * Math.max(0, o.fade), samples = [];
+    for (let i = 0; i <= 256; i++) {
+      let v = base(i / 256);
+      if ((steep !== 1 || o.bright) && v > 0 && v < 1) v = 1 / (1 + Math.exp(-(MIDDLE + steep * (logit(v) - MIDDLE) + .62 * o.bright)));
+      v += o.dark * .27 * 3 * v * (1 - v) ** 2 * (o.dark > 0 ? 1 : .8);
+      v += o.light * .2 * 3 * v * v * (1 - v) + Math.min(0, o.light) * .045 * v ** 4;
+      samples.push(fade + v * (1 - fade * 1.3));
+    }
+    samples.push(samples[256]);
+    const tone = v => { v = clamp(v) * 256; const i = v | 0; return samples[i] + (samples[i + 1] - samples[i]) * (v - i); };
+    const warm = (look.warm || 0) + o.warm * .8, tint = (look.tint || 0) + o.tint * 2, gains = [2 ** (.3 * warm + .06 * tint), 2 ** (-.14 * tint), 2 ** (-.42 * warm + .06 * tint)];
+    const grey = .2126 * gains[0] + .7152 * gains[1] + .0722 * gains[2], [gr, gg, gb] = gains.map(g => g / grey);
+    const sat = (look.sat ?? 1) * (1 + o.colour * (o.colour > 0 ? .6 : 1)), vibrance = look.vibrance || 0, clean = look.clean || 0, sea = look.sea || 0, mono = look.mono;
+    const bands = (look.bands || []).map(([hue, width, turn, more, up = 0]) => [hue * RAD, (width * RAD) ** 2, turn * RAD, more, up]), [sa, sb, ha, hb] = look.split || [0, 0, 0, 0];
+    return (r, g, b) => {
+      const was = [r, g, b], w = 1 - .75 * smooth(.88, 1, Math.min(r, g, b));      /* burnt out white stays white */
+      let R = light(r), G = light(g), B = light(b), L, x, y;
+      if (sea) {      /* red is rebuilt with the help of green; deep blue water has little green and stays blue */
+        const lost = clamp(1 - R / (G + 1e-4));
+        R += sea * lost * G * .66; B *= 1 - .16 * sea * lost; G *= 1 - .06 * sea * lost;
+      }
+      R *= 1 + (gr - 1) * w; G *= 1 + (gg - 1) * w; B *= 1 + (gb - 1) * w;
+      if (mono) {
+        const v = light(tone(shown(clamp(mono[0] * R + mono[1] * G + mono[2] * B))));
+        [L] = lab(v, v, v); x = y = 0;
+        const s = L * (1 - L) * 4;
+        [R, G, B] = rgb(L, sa * s, sb * s);
+      } else {
+        [L, x, y] = lab(light(tone(shown(Math.min(R, 1.2)))), light(tone(shown(Math.min(G, 1.2)))), light(tone(shown(Math.min(B, 1.2)))));
+        let c = Math.hypot(x, y), h = Math.atan2(y, x), turn = 0, up = 0, more = 1;
+        const q = c / .055, strong = c / (c + .025);
+        let f = sat * (1 + vibrance * q * q * Math.exp(1 - q * q));
+        if (f > 1) f = 1 + (f - 1) * (1 - .85 * smooth(.09, .24, c));      /* what is colourful already gets little more */
+        if (clean) { const n = clean * (.004 + .012 * (1 - smooth(.15, .5, L))); f *= c * c / (c * c + n * n); }      /* faint colour in the dark is noise */
+        for (const [hue, wide, t, m, lift] of bands) {
+          let d = h - hue;
+          d -= Math.round(d / ROUND) * ROUND;
+          const e = Math.exp(-d * d / wide) * strong;
+          turn += t * e; more *= 1 + (m - 1) * e; up += lift * e;
+        }
+        c *= f * more; h += turn; L += up * L * (1 - L) * 4;
+        const lo = smooth(0, .22, L) * (1 - smooth(.3, .68, L)), hi = smooth(.45, .8, L) * (1 - smooth(.93, 1, L));
+        x = c * Math.cos(h) + sa * lo + ha * hi; y = c * Math.sin(h) + sb * lo + hb * hi;
+        [R, G, B] = rgb(L, x, y);
+        if (Math.min(R, G, B) < 0 || Math.max(R, G, B) > 1) {      /* no screen can show it: less colour, same brightness and hue */
+          let a = 0, z = 1;
+          L = clamp(L);
+          for (let i = 0; i < 12; i++) { const m = (a + z) / 2, [p, q, s] = rgb(L, x * m, y * m); if (Math.min(p, q, s) < 0 || Math.max(p, q, s) > 1) z = m; else a = m; }
+          [R, G, B] = rgb(L, x * a, y * a);
+        }
+      }
+      return [R, G, B].map((v, i) => was[i] + (clamp(shown(clamp(v))) - was[i]) * o.strength);
+    };
+  }
+  return { grader, clamp };
+})();
+/* curve: brightness in and out.  bands: [hue in OKLab degrees, width, turned by, colour factor, brighter].  split: colour of dark and of bright parts.
+   levels: what goes well with it in the camera's own processing, sharpness, noise filter, lifting of dark parts */
+const LOOKS = {
+  std: { name: '預設', text: '清楚、乾淨，顏色照實但有精神。什麼都適合', levels: [2, 0, 0], curve: [[0, 0], [.063, .058], [.2, .214], [.45, .502], [.69, .752], [.82, .863], [.947, .954], [1, .99]], sat: 1.06, vibrance: .26, clean: 1.25,
+    bands: [[80, 22, -8, 1], [27, 25, -1, 1.05], [55, 28, 1, .94, .014], [105, 25, -3, .97], [140, 32, 3, .95, -.004], [205, 28, 12, 1.03, -.008], [250, 32, 5, 1.1, -.028]] },
+  leica: { name: '萊卡', text: '層次分明，紅色飽滿，綠色和藍色沉穩。街拍、旅行', levels: [1, -1, -1], curve: [[0, 0], [.063, .042], [.2, .172], [.45, .47], [.69, .735], [.82, .852], [.947, .945], [1, .985]], sat: 1.04, vibrance: .16, clean: .9, warm: .05, tint: .01,
+    bands: [[80, 22, -6, 1], [27, 25, -2, 1.12, -.014], [55, 28, 1, 1.02, .012], [105, 25, -6, .9], [140, 34, 6, .78, -.016], [205, 30, 8, 1, -.012], [250, 34, 2, 1.04, -.035]], split: [-.002, -.004, .0015, .003] },
+  natural: { name: '自然', text: '顏色照實，亮部柔和。什麼都適合', levels: [-1, 0, 0], curve: [[0, 0], [.063, .066], [.2, .226], [.45, .494], [.69, .732], [.82, .846], [.947, .944], [1, .985]], sat: 1.06, vibrance: .2, clean: .9, warm: .03,
+    bands: [[80, 22, -6, 1], [55, 30, 0, 1, .012], [140, 30, -3, .9], [205, 28, 10, 1.02], [245, 30, 5, 1.06, -.012]] },
+  vivid: { name: '鮮明', text: '天更藍，顏色更濃，膚色不動。旅遊、運動', levels: [0, 0, 0], curve: [[0, 0], [.063, .052], [.2, .202], [.45, .496], [.69, .754], [.82, .868], [.947, .956], [1, .988]], sat: 1.2, vibrance: .28, clean: .9, warm: .1,
+    bands: [[80, 22, -7, 1], [27, 25, -1, 1.02], [55, 28, 0, .9, .018], [105, 25, -3, 1.04], [140, 30, 3, 1.06], [205, 28, 14, 1.08, -.012], [250, 32, 6, 1.12, -.035]] },
+  clear: { name: '清透', text: '明亮，偏一點冷，皮膚乾淨。人像、雪地', levels: [-1, 0, 1], curve: [[0, 0], [.063, .076], [.2, .242], [.45, .512], [.69, .75], [.82, .862], [.947, .952], [1, .99]], sat: 1, vibrance: .12, clean: 1.1, warm: -.14, tint: .05,
+    bands: [[80, 22, -5, 1], [55, 30, 2, .97, .022], [105, 25, 4, .88], [140, 32, 10, .84, .01], [205, 30, 8, 1.02, .01], [250, 30, 2, 1.04, .008]] },
+  film: { name: '電影', text: '對比沉穩，綠色收斂，暗部帶一點青。風景、街拍', levels: [-2, -1, -1], curve: [[0, .012], [.063, .056], [.2, .178], [.45, .458], [.69, .7], [.82, .814], [.947, .91], [1, .955]], sat: .92, vibrance: .1, clean: .6, warm: .06, tint: .02,
+    bands: [[80, 22, -5, 1], [27, 25, 8, .96], [55, 28, 0, 1.06, .006], [105, 25, -10, .84], [140, 34, 12, .68, -.01], [205, 30, 6, .95, -.012], [250, 34, -8, .9, -.022]], split: [-.011, -.012, .005, .01] },
+  negative: { name: '底片', text: '黑色微微褪開，整體偏暖。日常、聚會', levels: [-2, -1, 0], curve: [[0, .042], [.063, .084], [.2, .212], [.45, .482], [.69, .728], [.82, .834], [.947, .916], [1, .95]], sat: .95, vibrance: .18, clean: .2, warm: .17, tint: .03,
+    bands: [[80, 22, -4, 1], [27, 25, 5, 1.04], [55, 28, 0, 1.03, .012], [105, 25, -6, .94], [140, 34, 12, .74, .005], [205, 30, 8, .88], [250, 34, -4, .84, .01]], split: [-.003, .004, .004, .008] },
+  street: { name: '街頭', text: '對比強，顏色淡，只留住紅色和膚色', levels: [0, 0, -2], curve: [[0, 0], [.063, .032], [.2, .144], [.45, .45], [.69, .738], [.82, .86], [.947, .952], [1, .99]], sat: .66, vibrance: .1, clean: 1,
+    bands: [[80, 22, -4, 1], [27, 25, 0, 1.3], [55, 28, 0, 1.14], [140, 34, 0, .75], [250, 34, 0, .88, -.02]] },
+  mono: { name: '黑白', text: '膚色亮，天空沉。光影分明的時候用', levels: [0, -1, -1], curve: [[0, 0], [.063, .036], [.2, .156], [.45, .458], [.69, .735], [.82, .858], [.947, .952], [1, .99]], mono: [.5, .43, .07], split: [0, .002, 0, 0] },
+  night: { name: '夜色', text: '黑夜就是黑的，暗處的彩色雜點也壓掉。夜景、燈光', levels: [-1, 1, -1], curve: [[0, 0], [.063, .034], [.2, .166], [.45, .47], [.69, .715], [.82, .818], [.947, .905], [1, .955]], sat: 1.05, vibrance: .15, clean: 1.6, warm: -.05, tint: .05,
+    bands: [[80, 22, -6, 1], [55, 34, -3, 1.06, .005], [90, 30, -8, .92], [140, 34, 12, .75], [250, 36, 4, 1.12, -.02]], split: [-.006, -.018, 0, 0] },
+  sea: { name: '水下', text: '把被水吃掉的紅色補回來。浮潛、潛水', levels: [0, 0, 1], curve: [[0, 0], [.063, .056], [.2, .204], [.45, .49], [.69, .738], [.82, .858], [.947, .95], [1, .988]], sat: 1.1, vibrance: .2, clean: .3, sea: 1, warm: .06,
+    bands: [[300, 34, -26, .8], [250, 30, -6, 1.06], [27, 25, 0, 1.12]] },
+  flat: { name: '平光', text: '低對比、低彩度，留給電腦後製', levels: [-3, -1, 0], curve: [[0, .06], [.063, .125], [.2, .27], [.45, .475], [.69, .665], [.82, .765], [.947, .855], [1, .9]], sat: .72, clean: 0 },
+};
+/* what can be moved, in the order of the recipe, the one line that the camera keeps with a look */
+const KNOBS = { strength: ['濾鏡強度', 0, 100], bright: ['亮度', -100, 100], contrast: ['對比', -100, 100], light: ['亮部', -100, 100], dark: ['暗部', -100, 100], fade: ['褪黑', 0, 100], colour: ['濃度', -100, 100], warm: ['冷暖', -100, 100], tint: ['色調', -100, 100], sharp: ['銳度', -4, 4], noise: ['降噪', -2, 2], lift: ['暗處補光', -4, 4] };
+const BY_HAND = Object.keys(KNOBS).slice(1, 9);
+const fresh = id => ({ id, strength: 100, ...Object.fromEntries(BY_HAND.map(k => [k, 0])), sharp: LOOKS[id].levels[0], noise: LOOKS[id].levels[1], lift: LOOKS[id].levels[2] });
+const recipe = o => [o.id, ...Object.keys(KNOBS).map(k => o[k])].join('.');
+const colours = r => r.split('.').slice(0, 10).join('.');      /* the part of a recipe that is in the tables */
+function unpack(r) {
+  const [id, ...v] = (r || '').split('.');
+  if (!Object.keys(LOOKS).includes(id) || v.length !== 12) return null;
+  return { id, ...Object.fromEntries(Object.entries(KNOBS).map(([k, [, low, high]], i) => [k, Math.min(high, Math.max(low, Math.round(+v[i]) || 0))])) };
+}
+const graded = o => grader(LOOKS[o.id], Object.fromEntries(['strength', ...BY_HAND].map(k => [k, o[k] / 100])));
+const inUse = () => unpack(link && link.live);
+const lookName = r => { const o = unpack(r); return o ? LOOKS[o.id].name : '相機原本的'; };
+
+/* In the camera a colour goes through a cube of 16 x 16 x 16 entries, then through this tone curve: 17 points of 1023, without and with Protune */
+const LINE = [0, 66, 134, 203, 277, 361, 440, 514, 587, 655, 721, 781, 839, 892, 940, 983, 1023], RAW = [0, 165, 269, 356, 438, 520, 589, 651, 709, 762, 810, 854, 895, 931, 965, 995, 1023];
+const along = (line, v) => { v = clamp(v) * 16; const i = Math.min(v | 0, 15); return (line[i] + (line[i + 1] - line[i]) * (v - i)) / 1023; };
+const back = (line, v) => { v = clamp(v) * 1023; let i = 0; while (i < 15 && v > line[i + 1]) i++; return (i + (v - line[i]) / (line[i + 1] - line[i])) / 16; };
+function cube(base, f) {      /* the camera's own 4096 entries, three times ten bits each -> the same with f behind the tone curve */
+  const see = Array.from({ length: 1024 }, (_, i) => along(LINE, i / 1023)), ten = v => Math.round(back(LINE, v) * 1023);
+  return Uint32Array.from(base, v => { const [r, g, b] = f(see[v & 1023], see[v >> 10 & 1023], see[v >> 20 & 1023]); return (ten(r) | ten(g) << 10 | ten(b) << 20 | v >>> 30 << 30) >>> 0; });
+}
+const CUBE = 17536, TABLES = [['t0', 'base', 0], ['t1', 'base', 1], ['t3', 'base', 3], ['th', 'baseh', 0]];      /* name in api.sh, file, which one in it */
+const tell = (what, ms) => DEMO ? demo.ask(what) : get(way(what), ms);
+const insist = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i > 1 || /HTTP 4/.test(e.message)) throw e; await wait(600 + i * 900); } };      /* the camera starts its web server anew with the first live picture */
+async function sendCubes(f, told) {
+  const own = {};      /* the camera's own cubes, which it keeps on the card for this */
+  for (const [name, n] of [['base', 5], ['baseh', 1]]) {
+    own[name] = DEMO ? demo.cubes(n) : await insist(() => get('/videos/h3b/' + name, 20000));
+    if (own[name].byteLength !== n * CUBE) throw new Error('HTTP 404');
+  }
+  const parts = [];
+  for (const [name, file, n] of TABLES) {
+    const b = new Uint8Array(cube(new Uint32Array(own[file], n * CUBE + 128, 4096), f).buffer);
+    for (let i = 0; i < 8; i++) parts.push(`put=${name}.${i}=` + btoa(String.fromCharCode(...b.subarray(i * 2048, i * 2048 + 2048))).replace(/\+/g, '-').replace(/\//g, '_'));
+    await wait(0);
+  }
+  await insist(() => tell('look=new', 10000));
+  const all = parts.length;
+  let bad = null;
+  await Promise.all([1, 2, 3].map(async () => {      /* three at a time: the camera needs a moment for each */
+    for (let p; !bad && (p = parts.shift());) try { await insist(() => tell(p, 10000)); told(1 - parts.length / all); } catch (e) { bad = e; }
+  }));
+  if (bad) throw bad;
+}
+async function applyLook(o, told) {      /* -> 'live', or 'restart' when the camera takes it only at its next start */
+  const name = recipe(o), end = `,${o.lift + 4},${o.sharp + 4},${o.noise + 2},${name}`, began = Date.now(), saved = link.look && unpack(link.look);
+  let how = saved && colours(link.look) === colours(name) ? 'same' : 'own', got;
+  if (how === 'same') try { got = await ask('look=same' + end, 30000); } catch (e) { if (e.message !== 'HTTP 404') throw e; how = 'own'; }
+  if (how === 'own') await sendCubes(graded(o), told);
+  told(1);
+  got = new TextDecoder().decode(got || await ask('look=' + how + end, 30000)).trim();
+  note(`look ${name}: ${how}, ${got} after ${((Date.now() - began) / 1000).toFixed(1)} s`);
+  await news();
+  return got;
+}
+async function news() { const h = DEMO ? demo.hello() : await get(API, 15000, { as: 'json' }); if (h.base !== undefined && link) Object.assign(link, h); }
+
+/* what is shown on the screen: a grid of n x n x n colours, red slowest, 0..255 */
+function through(d, t, n) {      /* d: picture data.  Between the grid's points along the tetrahedron that keeps greys grey */
+  const m = n - 1, k = m / 255, sr = n * n * 3, sg = n * 3;
+  for (let i = 0; i < d.length; i += 4) {
+    let r = d[i] * k, g = d[i + 1] * k, b = d[i + 2] * k, u, v, p, q, s;
+    const x = Math.min(r | 0, m - 1), y = Math.min(g | 0, m - 1), z = Math.min(b | 0, m - 1), at = x * sr + y * sg + z * 3, far = at + sr + sg + 3;
+    r -= x; g -= y; b -= z;
+    if (r >= g) { if (g >= b) { u = at + sr; v = u + sg; p = r; q = g; s = b; } else if (r >= b) { u = at + sr; v = u + 3; p = r; q = b; s = g; } else { u = at + 3; v = u + sr; p = b; q = r; s = g; } }
+    else if (r >= b) { u = at + sg; v = u + sr; p = g; q = r; s = b; } else if (g >= b) { u = at + sg; v = u + 3; p = g; q = b; s = r; } else { u = at + 3; v = u + sg; p = b; q = g; s = r; }
+    for (let c = 0; c < 3; c++) d[i + c] = t[at + c] + (t[u + c] - t[at + c]) * p + (t[v + c] - t[u + c]) * q + (t[far + c] - t[v + c]) * s;
+  }
+}
+function undo(f, to) {      /* the colour that f turns into `to` */
+  let x = to, best = to, least = 9;
+  for (let i = 0; i < 12 && least > .006; i++) {
+    const y = f(...x), e = Math.hypot(to[0] - y[0], to[1] - y[1], to[2] - y[2]);
+    if (e < least) { least = e; best = x; }
+    x = x.map((v, k) => clamp(v + (to[k] - y[k]) * .8));
+  }
+  return best;
+}
+function plainGrid(n, active, raw) {      /* what the lens saw, for every colour of the live picture: that one has the active look in it */
+  const f = active && graded(active), out = [];
+  for (let i = 0; i < n * n * n; i++) {
+    const c = [i / n / n | 0, (i / n | 0) % n, i % n].map(v => v / (n - 1)), y = raw ? c.map(v => along(LINE, back(RAW, v))) : c;
+    out.push(f ? undo(f, y) : y);
+  }
+  return out;
+}
+const gridFor = (plain, f, raw) => Float32Array.from(plain.flatMap(c => { const y = f ? f(...c) : c; return raw ? y.map(v => along(RAW, back(LINE, v)) * 255) : y.map(v => v * 255); }));
+
+/* shows a picture in other colours.  The graphics chip looks each point up in the grid; without one it is done by hand, in a smaller picture */
+function brush(c) {
+  const gl = c.getContext('webgl2', { alpha: false, antialias: false });
+  if (!gl) {
+    const g = c.getContext('2d', { willReadFrequently: true });
+    return (from, w, h, grid, n) => {
+      const x = Math.min(432, w), y = Math.round(x * h / w);
+      if (c.width !== x || c.height !== y) { c.width = x; c.height = y; }
+      g.drawImage(from, 0, 0, x, y);
+      const d = g.getImageData(0, 0, x, y);
+      through(d.data, grid, n);
+      g.putImageData(d, 0, 0);
+    };
+  }
+  const p = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, `out vec2 at; void main() { at = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(at * 2. - 1., 0, 1); at.y = 1. - at.y; }`],      /* the same as through() */
+    [gl.FRAGMENT_SHADER, `uniform sampler2D film; uniform sampler3D grid; in vec2 at; out vec4 o;
+      vec3 look(vec3 q) { return texelFetch(grid, ivec3(q), 0).rgb; }
+      void main() {
+        float m = float(textureSize(grid, 0).x - 1);
+        vec3 c = texture(film, at).bgr * m, b = min(floor(c), m - 1.), f = c - b, g = step(f.yzx, f), l = 1. - g;
+        float big = max(f.x, max(f.y, f.z)), least = min(f.x, min(f.y, f.z)), middle = f.x + f.y + f.z - big - least;
+        o = vec4((look(b) * (1. - big) + look(b + min(g, l.zxy)) * (big - middle) + look(b + max(g, l.zxy)) * (middle - least) + look(b + 1.) * least) / 255., 1);
+      }`]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, '#version 300 es\nprecision highp float; precision highp sampler3D;\n' + text);
+    gl.compileShader(s);
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  gl.useProgram(p);
+  for (const [unit, kind, how] of [[1, gl.TEXTURE_3D, gl.NEAREST], [0, gl.TEXTURE_2D, gl.LINEAR]]) {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(kind, gl.createTexture());
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(kind, k, how);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(kind, k, gl.CLAMP_TO_EDGE);
+  }
+  gl.uniform1i(gl.getUniformLocation(p, 'grid'), 1);
+  let had = null;
+  return (from, w, h, grid, n) => {
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
+    if (grid !== had) { gl.activeTexture(gl.TEXTURE1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB32F, n, n, n, 0, gl.RGB, gl.FLOAT, had = grid); gl.activeTexture(gl.TEXTURE0); }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+
+/* mine: how every look was adjusted, {now: 'film', card: what the camera keeps, knob: the one at hand, film: recipe}.  toning: the looks are open.
+   sending: how much has gone to the camera, 0..1.  tried: it was restarted for its cubes */
+let mine = null, toning = null, sending = 0, tried = false;
+function myLooks() {
+  if (!mine) {
+    try { mine = JSON.parse(store.get('looks')); } catch { }
+    mine = { now: 'std', card: '', knob: 'contrast', ...mine };
+  }
+  if (link && link.look && link.look !== mine.card && unpack(link.look)) { mine.now = unpack(link.look).id; mine[mine.now] = mine.card = link.look; }      /* chosen with another phone, or before this one knew */
+  if (!LOOKS[mine.now]) mine.now = 'std';
+  if (!KNOBS[mine.knob]) mine.knob = 'contrast';
+}
+const told100 = (k, v) => (v > 0 && k !== 'strength' ? '+' : '') + String(v).replace('-', '−');
+function openLook() {      /* takes the place of the numbers and shortcuts.  The live picture shows at once what the look would make of it */
+  if (!cam || toning) return;
+  if (!here()) go('shoot');
+  myLooks();
+  let o, k = mine.knob, dirty = true, held = false, still = null, blind = null, plain = null, small = null, seen = '', said = '', table, turn = 0, left = 0, drawn = -1, paint = null, sight = null, late = 0;
+  const me = toning = { hint: '按住畫面看調色前', freeze: 0, label, close };
+  const hint = text => { if (me.hint !== text) { me.hint = text; tags(); } }, show = on => { held = on; dirty = true; };
+  function canvas() {      /* anew also when the graphics chip was needed elsewhere meanwhile */
+    const c = el('canvas', { id: 'sight', role: 'button', tabindex: 0, 'aria-label': '按住看調色前的顏色', onpointerdown: () => show(true), onpointerup: () => show(false), onpointercancel: () => show(false), onpointerleave: () => show(false), oncontextmenu: e => e.preventDefault(),
+      onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); show(true); } }, onkeyup: () => show(false), onblur: () => show(false), onwebglcontextlost: () => { paint = null; } });
+    if (sight) sight.replaceWith(c); else $('#lines').before(c);
+    sight = c; paint = brush(c); dirty = true;
+  }
+  const tiles = Object.entries(LOOKS).map(([id, l]) => { const c = el('canvas', { width: 120, height: 80 }); return { id, c, b: el('button', { role: 'radio', title: l.text, onclick: () => { mine.now = id; load(); centre('smooth'); } }, c, l.name) }; });
+  const strip = el('div', { class: 'strip', role: 'radiogroup', 'aria-label': '濾鏡' }, tiles.map(t => t.b)), blurb = el('p'), apply = el('button', { class: 'btn main', onclick: () => wear({ ...o }) });
+  const name = el('span'), which = el('button', { class: 'which', 'aria-haspopup': 'dialog', onclick: pick }, name, el('i', { html: icon('open') })), value = el('button', { class: 'value', onclick: () => { o[k] = fresh(o.id)[k]; changed(); } });
+  const slider = el('input', { type: 'range', step: 1 }), knob = el('div', { class: 'knob' }, which, slider, value);
+  slider.oninput = () => { const v = +slider.value, [, low, high] = KNOBS[k]; o[k] = high === 100 && low && Math.abs(v) < 4 && slider.matches(':active') ? 0 : v; changed(); };      /* the middle is easy to hit with a finger */
+  function centre(behavior) { const a = $('[aria-checked=true]', strip).getBoundingClientRect(), b = strip.getBoundingClientRect(); strip.scrollBy({ left: a.left - b.left - (b.width - a.width) / 2, behavior }); }
+  function load() { o = unpack(mine[mine.now]) || fresh(mine.now); take(k); }
+  function take(which) {
+    k = mine.knob = which;
+    const [text, low, high] = KNOBS[k];
+    Object.assign(slider, { min: low, max: high, className: k });
+    slider.setAttribute('aria-label', text);
+    name.textContent = text;
+    changed();
+  }
+  function changed() {
+    mine[o.id] = recipe(o);
+    store.set('looks', JSON.stringify(mine));
+    slider.value = o[k];
+    value.textContent = told100(k, o[k]);
+    value.setAttribute('aria-label', `${KNOBS[k][0]} ${o[k]}，按一下還原`);
+    knob.classList.toggle('moved', o[k] !== fresh(o.id)[k]);
+    for (const { id, b } of tiles) b.setAttribute('aria-checked', id === o.id);
+    dirty = true;
+    label();
+  }
+  function pick() {      /* which one the slider moves */
+    sheet('調整', '', [['強度', 'strength'], ['光線', 'bright', 'contrast', 'light', 'dark', 'fade'], ['顏色', 'colour', 'warm', 'tint'], ['由相機處理，套用後才看得到', 'sharp', 'noise', 'lift']].map(([title, ...some]) => group(title, el('div', { class: 'chips', style: 'margin-top:8px' },
+      some.map(x => el('button', { class: 'chip', 'aria-pressed': x === k, onclick: () => { closeSheet(); take(x); } }, KNOBS[x][0], el('small', {}, told100(x, o[x]))))))),
+      recipe(o) === recipe(fresh(o.id)) ? '' : el('button', { class: 'more', onclick: () => { closeSheet(); delete mine[o.id]; load(); } }, `「${LOOKS[o.id].name}」全部還原`));
+  }
+  function label() {
+    const now = inUse(), same = !!now && recipe(now) === recipe(o), camera = ['sharp', 'noise', 'lift'].includes(k);
+    apply.disabled = !sending && (cam && cam.rec || same);
+    apply.textContent = sending ? sending < 1 ? `傳送中 ${Math.round(sending * 100)}%` : '相機換色中…' : cam && cam.rec ? '錄影中' : same ? '使用中' : '套用到相機';
+    apply.style.setProperty('--done', sending * 100 + '%');
+    blurb.textContent = camera ? (k === 'sharp' ? '只影響影片。' : '') + '由相機處理，套用後才看得到' : link && link.look && link.look !== link.live ? `「${lookName(link.look)}」已存進相機，下次開機生效` : LOOKS[o.id].text;
+  }
+  function source() {      /* what the lens sees; without it the last shot, or a drawn landscape */
+    const now = inUse(), last = $('#last img');
+    if (player && player !== blind && extent(player)[0] && !(now && LOOKS[now.id].mono)) return [player, ''];
+    if (last && last.naturalWidth && !now) return [last, '沒有即時畫面，先用上一張'];
+    return [still = still || demo.scene(864, 486, 1), '先用示範圖'];
+  }
+  function frame() {
+    if (toning !== me) return;
+    requestAnimationFrame(frame);
+    if (document.hidden || !cam || !link || !here()) return;
+    sight.hidden = cam.rec;
+    const facts = [link.look, link.live, cam.rec, sending].join(), time = performance.now();
+    if (facts !== said) { said = facts; label(); }
+    if (time < me.freeze || cam.rec) return;
+    if (!paint) canvas();
+    const [from, why] = source();
+    try { develop(from, why, time); } catch (e) { if (from !== player) throw e; blind = from; }      /* a browser that does not hand out the film's pictures */
+  }
+  function develop(from, why, time) {
+    const live = from === player, [w, h] = extent(from), raw = live && !!cam.protune, active = live ? inUse() : null, mark = [active && recipe(active), raw, w, h, why].join();
+    if (mark !== seen) {
+      seen = mark; dirty = true;
+      plain = plainGrid(active ? 13 : 17, active, raw);
+      small = plainGrid(9, active, raw);
+      for (const t of tiles) t.table = null;
+    }
+    const first = dirty;
+    if (dirty) { dirty = false; left = 2 * tiles.length; table = gridFor(plain, held ? null : graded(o), raw); tiles.find(t => t.id === o.id).table = null; hint(held ? '調色前' : why || '按住畫面看調色前'); }
+    if (first || live && from.n !== drawn) { drawn = from.n; paint(from, w, h, table, Math.round(Math.cbrt(plain.length))); }
+    if (time < late || !first && !left && !(live && from.n !== undefined)) return;      /* a still picture is finished at some time */
+    late = time + 50;
+    if (left) left--;
+    const t = first ? tiles.find(t => t.id === o.id) : tiles[turn++ % tiles.length], c = t.c.getContext('2d', { willReadFrequently: true }), side = Math.min(w, h * 1.5);
+    if (!t.table) t.table = gridFor(small, graded(unpack(mine[t.id]) || fresh(t.id)), raw);
+    c.drawImage(from, (w - side) / 2, (h - side / 1.5) / 2, side, side / 1.5, 0, 0, 120, 80);
+    const d = c.getImageData(0, 0, 120, 80);
+    through(d.data, t.table, 9);
+    c.putImageData(d, 0, 0);
+  }
+  function close() {
+    toning = null;
+    sight.remove();
+    document.body.classList.remove('toning');
+    $('#tint').setAttribute('aria-pressed', false);
+    $('#usual').classList.remove('away');
+    $('#tones').classList.add('away');
+    fill($('#tones'));
+    tags();
+  }
+  document.body.classList.add('toning');
+  $('#tint').setAttribute('aria-pressed', true);
+  $('#usual').classList.add('away');
+  $('#tones').classList.remove('away');
+  fill($('#tones'), strip, knob, el('div', { class: 'applying' }, blurb, apply));
+  canvas();
+  load();
+  tags();
+  centre('instant');
+  frame();
+}
+$('#tint').innerHTML = icon('look') + '濾鏡';
+$('#tint').onclick = () => toning ? toning.close() : !cam ? toast('連上相機後才能調色') : cam.rec ? toast('停止錄影後才能調色') : openLook();
+
+async function wear(o, quiet) {      /* puts a look into the camera.  quiet: by itself, so there is nothing to say when it does not work */
+  if (sending || !cam || !(quiet ? link.key || DEMO : helped())) return;
+  const fail = text => { if (!quiet) toast(text); };
+  if (link.base === undefined) return fail('記憶卡裡的檔案是舊版。用電腦把新的 sdcard 資料夾整個複製到卡上，再試一次');
+  let got = '', why = '';
+  sending = .01;
+  if (!link.base) {      /* the camera's own colours are not on the card yet */
+    try { link.base = +new TextDecoder().decode(await insist(() => ask('look=base', 20000))) || 0; note(`base: ${link.base}`); } catch (e) { note(`base: ${e.message}`); }
+    if (!link || !link.base) { sending = 0; return link && !quiet ? firstTime() : undefined; }
+  }
+  const name = recipe(o);
+  try { got = await applyLook(o, x => { sending = Math.max(.01, x); }); }
+  catch (e) {
+    why = e.message;
+    note(`look: ${why}`);
+    await news().catch(() => { });
+    await look().catch(() => { });
+    if (cam && cam.rec) why = 'HTTP 409';
+    if (link && link.live === name) got = 'live';      /* only the answer was lost */
+  }
+  sending = 0;
+  if (got) { myLooks(); if (link && link.look) { mine.card = link.look; store.set('looks', JSON.stringify(mine)); } }
+  if (toning) toning.freeze = performance.now() + 2200;      /* until the live picture has the new colours too */
+  refresh();
+  if (DEMO) preview();
+  if (got === 'live') toast(quiet ? '已換成新的「預設」色彩' : `已套用「${lookName(name)}」`);
+  else if (got) { if (quiet) toast('新的「預設」色彩已存進相機，下次開機生效'); else restart('重新開機後生效', '濾鏡已經存到相機的記憶卡，下次開機就會載入。'); }
+  else fail({ 'HTTP 409': '錄影中不能換，先停止錄影', 'HTTP 500': '寫不進記憶卡，檢查卡上的防寫開關', 'HTTP 404': '記憶卡裡少了檔案。用電腦把 sdcard 資料夾重新複製一次' }[why] || '沒有傳完，再按一次「套用到相機」');
+}
+async function dress() {      /* a camera with one of our profiles that nobody has given a look yet gets the new colours; the card keeps them */
+  for (let i = 0; i < 25 && cam && (watching && here() && !seenPicture || trial); i++) await wait(1000);
+  if (cam && !cam.rec && !toning && link && link.use && link.use !== 'compare' && link.look === '' && !inUse()) wear(fresh('std'), true);
+}
+const reboot = async () => { tried = !!link && link.base === 0; await sleepCamera(); await wait(5000); if (!cam) wake(); };
+const restart = (title, why) => sure(title, why + '現在重新開機？大約半分鐘。', '重新開機', reboot, false);
+async function firstTime() {      /* the camera writes its own cubes onto the card when it starts with one of our profiles */
+  const use = link.use && link.use !== 'compare' ? link.use : 'plain';
+  try { await insist(() => ask('use=' + use, 10000)); link.use = use; } catch (e) { note(`use: ${e.message}`); return toast(e.message === 'HTTP 500' ? '寫不進記憶卡，檢查卡上的防寫開關' : '相機沒有回應，再按一次'); }
+  if (tried) restart('相機還沒有把色彩表存下來', '剛才開機沒有執行記憶卡裡的設定檔。再開一次還是這樣的話，用電腦把 sdcard 資料夾重新複製到卡上。');
+  else restart('第一次要先重新開機', '相機會趁開機把自己的色彩表存到記憶卡，濾鏡是照它算的。開好後再按一次「套用到相機」。');
+}
 
 /* ---------- settings ---------- */
 const row = (name, note, value, act, cls = '') => el('button', { class: 'item ' + cls, disabled: cam.rec, onclick: () => act() }, el('span', {}, name, note ? el('small', {}, note) : null), value ? el('b', {}, value) : null);
@@ -1285,7 +2017,8 @@ function drawSettings() {
       row('關機', '它的 Wi‑Fi 繼續待命，可以從這裡再叫醒', '', () => sure('關掉相機？', '之後可以在這裡叫醒它。', '關機', () => sleepCamera(), false)),
       row('收工', '相機和它的 Wi‑Fi 都關，不再耗電。下次先按相機側邊的 Wi‑Fi 鍵', '', () => sure('收工？', '相機和它的 Wi‑Fi 都會關掉。下次先按相機側邊的 Wi‑Fi 鍵。', '收工', () => sleepCamera(true), false))),
     group('畫面',
-      row('拍攝設定', '解析度、Protune、測光、循環錄影、畫面調校，都在拍攝頁螢幕右下角的「更多」', '', more),
+      row('拍攝設定', 'Protune、循環錄影、即時畫面、格線、畫面調校。拍攝頁的「更多」也是這裡', '', more),
+      link.view ? row('預覽畫質', '越清晰越吃 Wi‑Fi，離相機遠時可能會頓', CLARITY.find(x => x[0] === clarity())[1], () => choose('預覽畫質', '只影響手機上的即時畫面，不影響錄下來的影片。', CLARITY, clarity(), v => { slow = null; store.set('clarity', v); store.set('tried', boot()); drawSettings(); preview(); })) : null,
       row('燈光頻率', '台灣是 60 Hz。到 50 Hz 的國家拍室內時改 50，畫面才不會閃', flicker.find(o => o[0] === state().pal)[1], () => choose('燈光頻率', '', flicker, state().pal, v => put('VM', 'pal', v))),
       flip('外接螢幕顯示文字', '', 'osd', 'DS')),
     group('相機',
@@ -1299,9 +2032,9 @@ function drawSettings() {
       row('換一台相機', '', '', () => connect('other')),
       row('分享連線紀錄', '連線有問題時，把這個檔案傳給 Claude 看', '', () => app('share?log'))) : null,
     group('記憶卡',
-      row('刪除最後一個', '', '', () => sure('刪除最後拍的一個？', '從記憶卡刪掉就救不回來了。', '刪除', () => set('DL').then(ok => { if (ok) { toast('刪好了'); newest(300); } })), 'danger'),
-      row('清空相簿', '一個一個刪，這個 App 和調校檔會留著', '', emptyAlbum, 'danger'),
-      row('格式化', PHONE ? '全部清掉，包括畫面調校檔' : '全部清掉，包括這個 App', '', () => sure('格式化記憶卡？', `卡上所有東西都會消失，包括${PHONE ? '' : '這個 App 和'}畫面調校檔。之後要用電腦重新複製一次。`, '格式化', () => set('FO').then(ok => { if (ok) { toast('格式化完成'); newest(300); } })), 'danger')),
+      row('刪除最後一個', '', '', () => sure('刪除最後拍的一個？', '從記憶卡刪掉就救不回來了。', '刪除', () => set('DL').then(ok => { if (ok) { toast('刪好了'); newest(300); } }))),
+      row('清空相簿', '一個一個刪，這個 App 和調校檔會留著', '', emptyAlbum),
+      row('格式化', PHONE ? '全部清掉，包括畫面調校檔' : '全部清掉，包括這個 App', '', () => sure('格式化記憶卡？', `卡上所有東西都會消失，包括${PHONE ? '' : '這個 App 和'}畫面調校檔。之後要用電腦重新複製一次。`, '格式化', () => set('FO').then(ok => { if (ok) { toast('格式化完成'); newest(300); } })))),
     el('p', { class: 'blank', style: 'padding:26px 0 0;font-size:.875rem' }, info.firmware ? '韌體 ' + info.firmware : ''));
   $('#settings').scrollTop = at;
 }
@@ -1317,6 +2050,7 @@ async function about() {
     last = p ? { id, name: p.name, all: Object.keys(p.check).length, bad: Object.entries(p.check).filter(([k, v]) => parseInt(lines[lines.indexOf(k) + 1]) !== parseInt(v)).map(b => b[0]) } : null;
   } catch { last = null; }
   drawSettings();
+  drawCameras();
 }
 let last = null;
 function proof(use) {
@@ -1334,7 +2068,7 @@ function pickProfile() {
     try { const r = await ask('use=' + (v || 'none'), 10000); if (r[0] !== 111) throw 0; } catch { return toast('寫不進記憶卡，檢查卡上的防寫開關'); }
     link.use = v;
     refresh();
-    sure('現在重新開機？', v === 'compare' ? '開機後先錄一段，這段是原廠畫質，紅燈不會輪流閃。關機再開，等前後紅燈輪流閃完，再錄一次同樣的畫面。' : '調校會在下次開機時生效。開機約 30 秒後，前後紅燈輪流快閃代表已套用，再開始錄影。', '重新開機', async () => { await sleepCamera(); await wait(5000); if (!cam) wake(); }, false);
+    sure('現在重新開機？', v === 'compare' ? '開機後先錄一段，這段是原廠畫質，紅燈不會輪流閃。關機再開，等前後紅燈輪流閃完，再錄一次同樣的畫面。' : '調校會在下次開機時生效。開機約 30 秒後，前後紅燈輪流快閃代表已套用，再開始錄影。', '重新開機', reboot, false);
   });
 }
 const span = s => s >= 3600 ? `${+(s / 3600).toFixed(1)} 小時` : s >= 60 ? `${Math.round(s / 60)} 分鐘` : `${s} 秒`;
@@ -1367,18 +2101,24 @@ async function emptyAlbum() {
 let tab = 'shoot', side = 'album';      /* side: what stands next to the shooting page when the window is wide */
 const page = () => WIDE.matches ? side : tab;
 function drawTabs() {
-  const tabs = [['shoot', '拍攝', 'video'], ['album', '相簿', 'album'], ['settings', '設定', 'gear']];
-  if (link && link.pc) tabs.push(['post', '後製', 'wand']);
-  renew($('#tabs'), tabs.map(([id, name, i]) => el('button', { 'data-tab': id, 'aria-current': page() === id ? 'page' : null, html: icon(i) + `<span>${name}</span>`, onclick: () => go(id) })));
+  const now = page(), tabs = [WIDE.matches ? ['album', '相簿', icon('album')] : ['shoot', 'HERO3', glyph('shoot')], link && link.pc && ['post', '後製', icon('wand')], ['cameras', '其他相機', glyph('cameras')], ['settings', '設定', glyph('settings')]];
+  renew($('#tabs'), tabs.filter(Boolean).map(([id, name, i]) => el('button', { 'data-tab': id, 'aria-current': now === id || id === 'shoot' && now === 'album' ? 'page' : null, html: i + `<span>${name}</span>`, onclick: () => go(id) })));
+}
+function drawCameras() {
+  if ($('#cameras').hidden) return;
+  renew($('#camlist'), el('div', { class: 'head' }, el('h2', {}, '相機')),
+    el('button', { class: 'item', onclick: () => cam ? go('shoot') : connect() }, el('span', { class: 'glyph', html: glyph('shoot') }), el('span', {}, cam && version || 'HERO3 Black', el('small', {}, cam ? info.firmware ? '韌體 ' + info.firmware : '' : '還沒連上')), el('b', cam ? { class: 'yes', html: icon('check') + '已連線' } : {}, cam ? '' : '連接')),
+    el('button', { class: 'item', onclick: () => sheet('還不能加入其他相機', '這個 App 目前只會控制 HERO3 Black。之後做好別的相機，會出現在這裡。', btns(button('知道了', closeSheet, 'main'))) }, el('span', { class: 'glyph', html: icon('plus') }), el('span', {}, '加入相機', el('small', {}, '還沒開放'))));
 }
 function go(id) {
   tab = id;
   if (id !== 'shoot') side = id;
   const now = page();
   $('#shoot').hidden = !here();
-  for (const p of ['album', 'settings', 'post']) $('#' + p).hidden = now !== p;
+  for (const p of ['album', 'cameras', 'settings', 'post']) $('#' + p).hidden = now !== p;
   drawTabs();
   if (now === 'album') readAlbum();
+  if (now === 'cameras') drawCameras();
   if (now === 'settings') drawSettings();
   if (now === 'post') drawPost();
   if (cam && !here()) rest(); else if (cam && !player) preview();
@@ -1406,7 +2146,8 @@ function phoneBack() {      /* true: there was something to go back from */
   if ($('#sheet').open) closeSheet();
   else if ($('#media').open) $('#media').close();
   else if (picked) { picked = null; mark(); }
-  else if (DEMO) location.search = '?phone';
+  else if (toning && tab === 'shoot') toning.close();
+  else if (DEMO && tab === 'shoot') location.search = '?phone';
   else if (tab !== 'shoot' && !$('#lost').open) go('shoot');
   else return false;
   return true;
@@ -1531,13 +2272,23 @@ async function makeCard() {
 
 /* ---------- a pretend camera, to look around without the real one ---------- */
 const demo = {
-  b: Uint8Array.from([0, 0, 0, 0, 0, 5, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 2, 2, 144, 3, 0, 9, 6, 0, 88, 0, 92, 0, 12, 0, 4, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0]), t: 0, on: true,
-  hello: () => ({ h3b: 1, key: '', use: 'std', job: '', now: 0 }),
+  b: Uint8Array.from([0, 0, 0, 0, 0, 5, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 2, 2, 144, 3, 78, 9, 6, 0, 88, 0, 92, 0, 12, 0, 4, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0]), t: 0, on: true,
+  get look() { return this.kept || recipe(fresh('std')); }, get live() { return this.look; }, kept: '',
+  hello() { return { h3b: 1, key: '', use: 'std', job: '', now: 0, look: this.look, live: this.live, base: 1, view: '1', tries: 0 }; },
+  cubes(n) {      /* stand for the camera's own: a little more colour than went in */
+    const all = new ArrayBuffer(n * CUBE);
+    for (let k = 0; k < n; k++) new Uint32Array(all, k * CUBE + 128, 4096).forEach((_, i, t) => {
+      const c = [i >> 8, i >> 4 & 15, i & 15].map(v => v * 68.2), grey = (c[0] + c[1] + c[2]) / 3, [r, g, b] = c.map(v => Math.round(1023 * clamp((grey + (v - grey) * 1.1) / 1023)));
+      t[i] = r | g << 10 | b << 20;
+    });
+    return all;
+  },
   profiles: [{ id: 'std', name: '標準防抖', text: '快門快一級、位元率提高、銳度與降噪重新調過。一般都用這個。' }, { id: 'clean', name: '乾淨畫面', text: '同標準，但感光度最高只到 ISO 1600。暗處雜訊少，畫面會比較暗。' }, { id: 'night8', name: '夜景照片 8 秒', text: '拍照固定曝光 8 秒、ISO 200，適合星空和車流。錄影同標準。' }],
   async ask(q) {
     await wait(60);
     const b = this.b, [, box, cc, v] = /^(\w+)(?:\/(\w\w))?=?(.*)$/.exec(q), n = parseInt(v.slice(1, 3), 16), bit = (k, on) => b[18] = on ? b[18] | k : b[18] & ~k;
-    if (box === 'use' || box === 'job') return new TextEncoder().encode('ok');
+    if (box === 'look' && v !== 'new') { await wait(500); this.kept = v.split(',').pop(); return new TextEncoder().encode('live'); }
+    if (['use', 'job', 'look', 'put'].includes(box)) return new TextEncoder().encode('ok');
     if (cc === 'sd') return Uint8Array.from([0, 9, ...new TextEncoder().encode('goprohero')]);
     if (cc === 'PW') { this.on = n === 1; b[29] = 0; return Uint8Array.of(0); }
     if (cc === 'WI') return Uint8Array.of(0);
@@ -1548,21 +2299,38 @@ const demo = {
     if (b[29]) return Uint8Array.of(1);
     const at = { CM: 1, DM: 3, EX: 4, TI: 5, AO: 6, FV: 7, PR: 8, BS: 16, LB: 17, BU: 32, CS: 33, WB: 34, PN: 36, LO: 37, FS: 51 }[cc];
     if (at) b[at] = n;
-    if (cc === 'VV') { const f = format(n); b[50] = n; b[51] = pal(f.fs[0]); if (!f.fov) b[7] = 0; }
+    if (cc === 'VV') { const f = format(n); b[50] = n; b[51] = pal(f.fs[0]); if (!f.fov) b[7] = 0; setTimeout(preview, 300); }
     if (cc === 'PT') b[30] = n ? 6 : 4;
     ({ UP: () => bit(4, n), OB: () => bit(8, n), DS: () => bit(16, n), VM: () => bit(32, n), LL: () => bit(64, n) })[cc]?.();
     return Uint8Array.of(0);
   },
-  scene(w, h, k) {
-    const c = el('canvas', { width: w, height: h }), g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, h * .62), hue = 195 + k * 37 % 60;
-    sky.addColorStop(0, `hsl(${hue} 55% 46%)`); sky.addColorStop(1, `hsl(${hue + 10} 45% 82%)`);
-    g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    for (let l = 0; l < 3; l++) { g.fillStyle = `hsl(${hue - 40} ${18 + l * 6}% ${52 - l * 13}%)`; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += w / 48) g.lineTo(x, h * (.5 + l * .1) - h * .09 * Math.abs(Math.sin(x / w * (4 + l * 2) + k * 1.7 + l))); g.lineTo(w, h); g.fill(); }
-    g.fillStyle = '#4a4d4e'; g.beginPath(); g.moveTo(w * .43, h * .7); g.lineTo(w * .57, h * .7); g.lineTo(w * .92, h); g.lineTo(w * .08, h); g.fill();
-    g.fillStyle = '#e8e4d2'; for (let i = 0; i < 5; i++) { const y = h * (.72 + i * i * .014 + i * .02); g.fillRect(w * .497, y, w * (.004 + i * .002), h * (.012 + i * .007)); }
+  scene(w, h, k) {      /* a drawn landscape with what a look is judged by: sky, clouds, leaves, a red, a grey, dark corners */
+    const c = el('canvas', { width: w, height: h }), g = c.getContext('2d'), late = k % 5 === 3, fog = (x, y, r, flat, colour) => {
+      g.save(); g.translate(x * w, y * h); g.scale(1, flat);
+      const s = g.createRadialGradient(0, 0, 0, 0, 0, r * w);
+      s.addColorStop(0, `rgb(${colour} / .8)`); s.addColorStop(1, `rgb(${colour} / 0)`); g.fillStyle = s; g.fillRect(-2 * w, -9 * h, 4 * w, 18 * h); g.restore();
+    }, down = (from, to, top, low) => { const s = g.createLinearGradient(0, from * h, 0, to * h); s.addColorStop(0, top); s.addColorStop(1, low); g.fillStyle = s; }, box = (colour, x, y, a, b) => { g.fillStyle = colour; g.fillRect(x * w, y * h, a * w, b * h); };
+    down(0, .6, late ? '#44679c' : '#2e6fb4', late ? '#f0bd93' : '#cde1ea'); g.fillRect(0, 0, w, h);
+    fog(.74, .5, .42, .7, late ? '255 190 110' : '255 240 205');
+    for (let i = 0; i < 9; i++) fog((i * .37 + k * .13) % 1.1, .1 + i % 3 * .09, .07 + i % 4 * .025, .3, late ? '255 214 190' : '250 251 252');
+    [['#8ea6bb', '#a9b9c4'], ['#5d7f74', '#718c74'], ['#3f6a35', '#54793a']].forEach(([top, low], l) => {
+      down(.42 + l * .07, .8, top, low); g.beginPath(); g.moveTo(0, h);
+      for (let i = 0; i <= 96; i++) g.lineTo(i * w / 96, h * (.52 + l * .075 - (.13 - l * .025) * Math.abs(Math.sin(i / 96 * (4 + l * 2) + k * 1.7 + l)) - .006 * l * Math.abs(Math.sin(i * 1.9 + l))));
+      g.lineTo(w, h); g.fill();
+    });
+    down(.66, 1, '#6c8a3c', '#3a4f22'); g.fillRect(0, h * .68, w, h);
+    down(.68, 1, '#7d7f7f', '#4b4d4f'); g.beginPath(); g.moveTo(w * .45, h * .68); g.lineTo(w * .55, h * .68); g.lineTo(w * .95, h); g.lineTo(w * .05, h); g.fill();
+    for (let i = 0; i < 5; i++) box('#e9e6da', .497 - i * .001, .71 + i * i * .014 + i * .022, .004 + i * .002, .012 + i * .008);
+    box('#b9281b', .545, .7, .1, .085); box('#d8402c', .555, .655, .08, .05); box('#1d2529', .564, .665, .062, .036); box('#14181a', .55, .783, .02, .022); box('#14181a', .621, .783, .02, .022); box('#f3d9a0', .549, .72, .014, .016); box('#f3d9a0', .627, .72, .014, .016);
     return c;
   },
-  picture() { const v = el('img', { alt: '示範畫面', src: this.scene(640, 360, 1).toDataURL('image/jpeg', .8) }); return v; },
+  shape() { return this.b[1] ? 4 / 3 : format(this.b[50]).r.split(':').reduce((a, b) => a / b); },
+  picture() {
+    const h = Math.round(864 / this.shape()), c = this.scene(864, h, 1), g = c.getContext('2d'), d = g.getImageData(0, 0, 864, h);
+    through(d.data, gridFor(plainGrid(17), graded(unpack(this.live))), 17);
+    g.putImageData(d, 0, 0);
+    return el('img', { alt: '示範畫面', src: c.toDataURL('image/jpeg', .9) });
+  },
   shot(x) { const f = this.fs, n = Math.max(...f.map(v => +(v.l || v.n.slice(4, 8)))) + 1; f.push({ n: `GOPR00${n}.${x}`, s: x === 'MP4' ? '96000000' : '3700000' }); this.b[x === 'MP4' ? 28 : 24]++; },
   media() { return [{ d: '100GOPRO', fs: this.fs }]; },
   fs: [{ n: 'GOPR0021.MP4', s: '3990000000', ls: '-1' }, { n: 'GP010021.MP4', s: '1240000000', ls: '-1' }, { n: 'GOPR0022.JPG', s: '3800000' }, { n: 'G0010023.JPG', g: '1', b: '23', l: '52', s: '99000000', t: 'b', m: [] }, { n: 'GOPR0053.MP4', s: '612000000', ls: '-1' }, { n: 'GOPR0054.JPG', s: '4100000' }, { n: 'GOPR0055.JPG', s: '3900000' }, { n: 'GOPR0056.MP4', s: '288000000', ls: '-1' }],
@@ -1573,8 +2341,7 @@ const demo = {
 /* ---------- go ---------- */
 if (QUERY.has('demo')) $('#view').append(el('a', { id: 'leave', href: QUERY.has('phone') ? '?phone' : '?' }, '示範中，按這裡離開'));
 $('#lost').onclose = () => { if (!cam && !connecting && !alone) $('#lost').showModal(); };
-drawEye();
-drawDelay();
+blank();
 drawLast();
 go('shoot');
 connect();

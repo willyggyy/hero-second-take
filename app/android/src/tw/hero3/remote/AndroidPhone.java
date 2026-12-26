@@ -58,6 +58,7 @@ final class AndroidPhone implements Phone {
     private final ArrayList<Uri> fresh = new ArrayList<>();             // saved last, for sharing
     private ConnectivityManager.NetworkCallback joined;
     private Finder finder;
+    private WifiManager.WifiLock quick;
     private volatile long refused;                                      // when the camera last turned the password down
     volatile MainActivity screen;                                       // null: the app is not open
     volatile Boolean allowed;                                           // the answer to "may it save files?", on old phones
@@ -144,7 +145,7 @@ final class AndroidPhone implements Phone {
     @TargetApi(29)
     public void join(String name, String mac, String password, Joined ear) {
         drop();
-        diary.add("phone: join " + (name == null ? "GOPRO…" : name) + (mac == null ? "" : " " + mac));
+        diary.add("phone: join " + (name == null ? "GoPro…" : name) + (mac == null ? "" : " " + mac));
         ConnectivityManager.NetworkCallback mine = new ConnectivityManager.NetworkCallback() {
             private Network here;
 
@@ -167,7 +168,7 @@ final class AndroidPhone implements Phone {
         };
         try {
             WifiNetworkSpecifier.Builder b = new WifiNetworkSpecifier.Builder().setWpa2Passphrase(password);
-            if (name == null) b.setSsidPattern(new PatternMatcher("GOPRO", PatternMatcher.PATTERN_PREFIX));
+            if (name == null) b.setSsidPattern(new PatternMatcher("[gG][oO][pP][rR][oO].*", PatternMatcher.PATTERN_ADVANCED_GLOB));      // GOPRO-BP-… or what the person made of it
             else b.setSsid(name);
             if (mac != null) b.setBssid(MacAddress.fromString(mac));
             NetworkRequest r = new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).setNetworkSpecifier(b.build()).build();
@@ -209,6 +210,17 @@ final class AndroidPhone implements Phone {
                 a.startActivity(new Intent(Settings.ACTION_SETTINGS));
             }
         });
+    }
+
+    /** the phone's Wi-Fi must not doze between two packets while the app is on the screen: the live picture would come late */
+    @SuppressWarnings("deprecation")
+    void quick(boolean on) {
+        if (quick == null) {
+            quick = wifi.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "HERO3:picture");
+            quick.setReferenceCounted(false);
+        }
+        if (on) quick.acquire();
+        else if (quick.isHeld()) quick.release();
     }
 
     @Override

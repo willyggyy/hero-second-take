@@ -1,0 +1,65 @@
+own d:\h3b\own.ash
+stock d:\h3b\stock.ash
+light0 writew 0xC07F8782 92
+light1 writew 0xC07F8782 101
+light2 writew 0xC07F8782 110
+light3 writew 0xC07F8782 119
+light4 writew 0xC07F8782 128
+light5 writew 0xC07F8782 142
+light6 writew 0xC07F8782 156
+light7 writew 0xC07F8782 170
+light8 writew 0xC07F8782 184
+sharp0 writew 0xC07F8934 24
+sharp0 writew 0xC07F8932 64
+sharp1 writew 0xC07F8934 32
+sharp1 writew 0xC07F8932 64
+sharp2 writew 0xC07F8934 40
+sharp2 writew 0xC07F8932 64
+sharp3 writew 0xC07F8934 48
+sharp3 writew 0xC07F8932 64
+sharp4 writew 0xC07F8934 64
+sharp4 writew 0xC07F8932 64
+sharp5 writew 0xC07F8934 96
+sharp5 writew 0xC07F8932 64
+sharp6 writew 0xC07F8934 128
+sharp6 writew 0xC07F8932 64
+sharp7 writew 0xC07F8934 112
+sharp7 writew 0xC07F8932 72
+sharp8 writew 0xC07F8934 128
+sharp8 writew 0xC07F8932 72
+noise0 writel 0xC0512B90 0xE1A00000
+noise0 writel 0xC0512B8C 0xE6F09019
+noise0 writel 0xC0512B88 0xE2499C04
+noise0 writel 0xC05129C8 0xE1A00000
+noise0 writel 0xC05129C4 0xE6F06016
+noise0 writel 0xC05129C0 0xE2466C04
+noise1 writel 0xC0512B90 0xE1A00000
+noise1 writel 0xC0512B8C 0xE6F09019
+noise1 writel 0xC0512B88 0xE2499C02
+noise1 writel 0xC05129C8 0xE1A00000
+noise1 writel 0xC05129C4 0xE6F06016
+noise1 writel 0xC05129C0 0xE2466C02
+noise2 writel 0xC0512B88 0xE5960024
+noise2 writel 0xC0512B8C 0xE3700001
+noise2 writel 0xC0512B90 0xC6FF9070
+noise2 writel 0xC05129C0 0xE59EC024
+noise2 writel 0xC05129C4 0xE37C0001
+noise2 writel 0xC05129C8 0xC6FF607C
+noise3 writel 0xC0512B90 0xE1A00000
+noise3 writel 0xC0512B8C 0xE6F09019
+noise3 writel 0xC0512B88 0xE2899C04
+noise3 writel 0xC05129C8 0xE1A00000
+noise3 writel 0xC05129C4 0xE6F06016
+noise3 writel 0xC05129C0 0xE2866C04
+noise4 writel 0xC0512B90 0xE1A00000
+noise4 writel 0xC0512B8C 0xE6F09019
+noise4 writel 0xC0512B88 0xE2899C08
+noise4 writel 0xC05129C8 0xE1A00000
+noise4 writel 0xC05129C4 0xE6F06016
+noise4 writel 0xC05129C0 0xE2866C08
+end writeb 0xC07F8771 3
+end writeb 0xC07F8928 3
+base d:\h3b\stock.ash
+base savebin d:\h3b\new 0xC0A8C980 l 0x15680
+base savebin d:\h3b\newh 0xC0AA6480 l 0x4480
+md5 66b493b3eda865707c6f27241333e7f6
