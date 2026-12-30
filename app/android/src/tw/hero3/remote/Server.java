@@ -9,6 +9,7 @@ import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -19,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * A little web server inside the phone, only for the app's own page.  It hands the page out, answers everything under /~/
@@ -29,6 +31,7 @@ final class Server {
     private static final class Request {
         String method, target, path, query;
         final Map<String, String> head = new HashMap<>();
+        InputStream body;
     }
 
     private final Phone phone;
@@ -98,6 +101,7 @@ final class Server {
                 String[] lines = b.toString("ISO-8859-1").split("\n"), first = lines[0].split(" ");
                 if (first.length < 2 || !first[1].startsWith("/")) return null;
                 Request q = new Request();
+                q.body = in;
                 q.method = first[0];
                 q.target = first[1];
                 int i = q.target.indexOf('?');
@@ -135,6 +139,8 @@ final class Server {
         String cookies = q.head.get("cookie");
         if (cookies == null || !(";" + cookies.replace(" ", "") + ";").contains(";h3=" + key + ";")) {
             send(out, 403, "key");
+        } else if (q.path.matches("/push/\\w{1,64}(/(now|plain|mine))?") && q.method.equals("GET") || q.path.matches("/push/\\w{1,64}/look") && q.method.equals("POST")) {
+            push(q, out);
         } else if (!q.method.equals("GET") && !q.method.equals("HEAD")) {
             send(out, 405, "method");
         } else if (q.path.equals("/app/") || q.path.equals("/app/icon.png")) {
@@ -143,7 +149,7 @@ final class Server {
                 send(out, 200, page ? "text/html; charset=utf-8" : "image/png", Camera.read(in, 1 << 24));
             }
         } else if (q.path.startsWith("/~/")) {
-            own(q.path.substring(3), q.query, out);
+            own(q.path.substring(3), q.query, q, out);
         } else if (q.path.matches("/(gp|videos|live)/.*")) {
             pass(q, out);
         } else {
@@ -152,7 +158,7 @@ final class Server {
     }
 
     /** what the page asks of the app itself */
-    private void own(String what, String arg, OutputStream out) throws IOException {
+    private void own(String what, String arg, Request q, OutputStream out) throws IOException {
         switch (what) {
             case "ask":
                 try {
@@ -181,6 +187,20 @@ final class Server {
             case "hold":
                 phone.hold(arg.startsWith("1"), arg.endsWith("1"));
                 break;
+            case "live":
+                live(arg, q.body, out);
+                return;
+            case "place":
+                if (!arg.matches("-?\\d{1,6}(,-?\\d{1,6}){3}")) break;
+                String[] n4 = arg.split(",");
+                phone.place(new int[]{Integer.parseInt(n4[0]), Integer.parseInt(n4[1]), Integer.parseInt(n4[2]), Integer.parseInt(n4[3])});
+                send(out, 200, "");
+                return;
+            case "shot":
+                byte[] shot = phone.shot();
+                if (shot == null) send(out, 404, "nothing to see");
+                else send(out, 200, "image/jpeg", shot);
+                return;
             case "save":
                 List<String> files = Arrays.asList(arg.split(","));
                 saver.add(files);
@@ -209,7 +229,7 @@ final class Server {
         send(out, 200, "application/json", ("{\"step\":" + quote(finder.step()) + ",\"busy\":" + finder.busy() + ",\"ssid\":" + quote(camera.name) + ",\"pass\":" + quote(camera.password) + ",\"vpn\":" + phone.vpn() + ",\"save\":" + saver.json() + "}").getBytes(StandardCharsets.UTF_8));
     }
 
-    private static String quote(String s) {
+    static String quote(String s) {
         StringBuilder b = new StringBuilder("\"");
         for (char c : s.toCharArray()) {
             if (c == '"' || c == '\\') b.append('\\').append(c);
@@ -217,6 +237,101 @@ final class Server {
             else b.append(c);
         }
         return b.append('"').toString();
+    }
+
+    /** The live picture, shown by the phone itself.  The answer goes on as long as it does and tells the page how it goes; it ends when the page goes away */
+    private void live(String key, InputStream page, OutputStream out) throws IOException {
+        if (!phone.shows() || !key.matches("\\w{1,64}")) {
+            send(out, 501, "this phone leaves it to the browser");
+            return;
+        }
+        HttpURLConnection c = null;
+        boolean begun = false;
+        try {
+            HttpURLConnection way = c = camera.push("/" + key, null);
+            int code = c.getResponseCode();
+            if (code != 200) {
+                send(out, code < 100 ? 504 : code, "the camera says " + code);
+                return;
+            }
+            InputStream in = c.getInputStream();
+            Runnable quit = () -> crew.execute(way::disconnect);
+            begun = true;
+            out.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            out.flush();
+            Consumer<String> ear = line -> {
+                synchronized (out) {
+                    try {
+                        out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                        out.flush();
+                    } catch (IOException e) {
+                        quit.run();
+                    }
+                }
+            };
+            crew.execute(() -> {
+                for (boolean on = true; on; ) {
+                    try {
+                        on = page.read() >= 0;
+                    } catch (SocketTimeoutException e) {
+                        // the page has nothing to say, and is still there
+                    } catch (IOException e) {
+                        on = false;
+                    }
+                }
+                quit.run();
+            });
+            Thread me = Thread.currentThread();
+            int usual = me.getPriority();
+            me.setPriority(Thread.MAX_PRIORITY);
+            try {
+                ear.accept("{\"end\":" + quote(phone.show(in, quit, ear)) + "}");
+            } finally {
+                me.setPriority(usual);
+            }
+        } catch (IOException e) {
+            if (!begun) send(out, 504, e.toString());
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** The live picture, which never ends: every bit of it goes on at once.  And the colour looks, which go the other way */
+    private void push(Request q, OutputStream out) throws IOException {
+        byte[] body = null;
+        if (q.method.equals("POST")) {
+            String n = q.head.get("content-length");
+            if (n == null || !n.matches("\\d{1,5}")) {
+                send(out, 400, "length");
+                return;
+            }
+            body = new byte[Integer.parseInt(n)];
+            for (int i = 0, k; i < body.length; i += k) if ((k = q.body.read(body, i, body.length - i)) <= 0) return;
+        }
+        Thread me = Thread.currentThread();
+        int usual = me.getPriority();
+        HttpURLConnection c = null;
+        boolean begun = false;
+        try {
+            c = camera.push(q.path.substring(5), body);
+            int code = c.getResponseCode();
+            if (code < 100) throw new IOException("no answer");
+            InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
+            begun = true;
+            me.setPriority(Thread.MAX_PRIORITY);
+            out.write(("HTTP/1.1 " + code + " -\r\nConnection: close\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+            out.flush();
+            byte[] b = new byte[32768];
+            if (in != null) for (int n; (n = in.read(b)) > 0; ) {
+                out.write(b, 0, n);
+                out.flush();
+            }
+        } catch (IOException e) {
+            if (!begun) send(out, 504, e.toString());           // later: the page has gone, or the camera is silent.  The page finds that out itself
+        } finally {
+            me.setPriority(usual);
+            if (c != null) c.disconnect();
+        }
     }
 
     private void pass(Request q, OutputStream out) throws IOException {

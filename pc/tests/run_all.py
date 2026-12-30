@@ -13,6 +13,7 @@ PARTS = [
     ("test_steady.py", "Near"),
     ("test_steady.py", "Geometry"),
     ("test_steady.py", "Picture"),
+    ("test_bridge.py", "Alone.test_chosen_files"),
     ("test_bridge.py", "Alone.test_who_may_ask"),
     ("test_bridge.py", "Alone.test_what_is_refused"),
     ("test_bridge.py", "Alone.test_failure_is_explained"),

@@ -13,7 +13,8 @@ FOLDER = "h3b"
 LOG = f"d:\\{FOLDER}\\log.txt"
 FILES = {"bitrate": "bitrate", "anti-blur": "antiblur", "iso-limit": "iso", "sharpness": "sharp", "detail": "detail"}
 FLASHES = ["t app led red_front on 200", "t app led red_back on 200"] * 6     # the blue lights cannot be switched from here
-HEAD = "# H3B-Renew 1.2 for GoPro HERO3 Black, firmware HD3.03.03.00 only\n"
+VERSION = "1.7"                                   # the same as of the app: index.html, build_app.py
+HEAD = f"# H3B-Renew {VERSION} for GoPro HERO3 Black, firmware HD3.03.03.00 only\n"
 
 
 def path(name):
@@ -105,20 +106,22 @@ def _main(order, extras, name):
     """The changes take effect at the next recording: its first step sets up sensor and encoder again (C0429998) and
     copies the picture tables from where they were changed (C04A86C0).  Only with an LCD BacPac, whose live view keeps
     running, that step is left out (C04297D4) and the user has to change the mode once.
-    view comes first: the camera sets up its live picture some time during these seconds.
-    look.ash is there once a look was chosen in the app; without it the shell says so on its serial port and goes on."""
+    look.ash is there once a look was chosen in the app; without it the shell says so on its serial port and goes on.
+    good: the camera has been running for half a minute with it, so it stays.
+    Once this script is done no other can be started any more (see look.py).  What the app changes later, such as the live
+    picture (view.py), goes through the memory (live.c)."""
     main = [HEAD.rstrip(), f"# profile {name}", "# Delete this file or take the card out: the camera is back to normal."]
-    main += [call("view")] + [call(n) for n in order]
+    main += [call(n) for n in order]
     main += ["sleep 1", call("log"), f"echo profile {name} >> {LOG}", call("live"), call("look"), *FLASHES]
     for extra, arguments in (extras or {}).items():
         main += [f"# {extra}"] + EXTRAS[extra](**(arguments or {}))
-    return "\n".join(main) + "\n"
+    return "\n".join(main + ["sleep 30", call("good")]) + "\n"
 
 
 def compare():
     """two starts by hand: this one keeps the original picture, from the next one on it is the standard profile"""
     main = [HEAD.rstrip(), "# profile compare", "# Keeps the original picture until the camera is switched off; then the standard profile is used."]
-    main += ["sleep 5", f"cp {call('std')} d:\\autoexec.ash", call("log"), f"echo profile compare >> {LOG}", f"echo none > {FOLDER}\\now.txt"]
+    main += ["sleep 5", f"cp {call('std')} d:\\autoexec.ash", call("log"), f"echo profile compare >> {LOG}", f"echo none > d:\\{FOLDER}\\now.txt"]
     return "\n".join(main) + "\n"
 
 

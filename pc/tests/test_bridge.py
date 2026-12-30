@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 import aiohttp
 import cv2
@@ -23,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "pc"), str(ROOT / "app" / "tests")]
 import bridge
 import fakecam
+import sdcard
 
 
 def free(n):
@@ -38,15 +40,15 @@ class Base(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         self.dir = Path(tempfile.mkdtemp(prefix="t_card"))
-        self.cam, wifi, site = None, "http://127.0.0.1:9", "http://127.0.0.1:9"
+        self.cam, wifi, site, live = None, *["http://127.0.0.1:9"] * 3
         if self.camera:
-            a, b = free(2)
+            a, b, push = free(3)
             await asyncio.to_thread(fakecam.sample, self.dir / "card", False)
             self.cam = fakecam.Camera(self.dir / "card", a)
-            await self.cam.serve(a, b)
-            wifi, site = "http://127.0.0.1:%d" % a, "http://127.0.0.1:%d" % b
+            await self.cam.serve(a, b, push)
+            wifi, site, live = ("http://127.0.0.1:%d" % x for x in (a, b, push))
         self.port = free(1)[0]
-        self.b = bridge.Bridge(wifi, site, self.port, self.dir / "home", self.picked)
+        self.b = bridge.Bridge(wifi, site, live, self.port, self.dir / "home", self.picked)
         await self.b.serve()
         self.http = aiohttp.ClientSession(auto_decompress=False)
         self.key = self.b.key
@@ -89,7 +91,9 @@ class Alone(Base):
         self.assertEqual((await self.get("/pc/jobs?k=" + self.key))[0], 200)
         for path, headers in (("/pc/jobs", {}), ("/pc/jobs?k=0", {}), ("/pc/jobs?k=" + self.key, {"Host": "evil.example"}), ("/", {"Host": "evil.example:%d" % self.port}), ("/gp/hd2medialist?h3b", {"Sec-Fetch-Site": "cross-site"})):
             self.assertEqual((await self.get(path, **headers))[0], 403, (path, headers))
-        self.assertEqual((await self.get("/pc/start", {"do": "steady"}))[0], 403)
+        st, b = await self.get("/pc/start?k=0", {"do": "steady"})                                          # a page from before the program was started again
+        self.assertEqual(st, 403)
+        self.assertIn("F5", json.loads(b)["error"])
         hello = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])
         self.assertEqual((hello["key"], hello["pc"]), (self.key, 1))
         self.assertEqual((await self.get("/gp/hd2medialist?h3b=%s&camera/sx" % self.key))[0], 504)
@@ -108,6 +112,30 @@ class Alone(Base):
             self.assertTrue(json.loads(b)["error"])
         self.assertEqual(await self.jobs(), [])
         self.assertEqual((await self.get("/pc/card?k=" + self.key, {"root": str(self.dir)}))[0], 400)       # only memory cards that are in the PC
+
+    async def test_chosen_files(self):
+        """from the file window, which writes C:/a/b on Windows, to the finished film: with the paths the page got"""
+        clips = [self.dir / "有 空格" / ("GOPR000%d.MP4" % i) for i in (2, 1)]
+        clips[0].parent.mkdir()
+        for c in clips:
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=1", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(c)], check=True)
+        real, said = asyncio.create_subprocess_exec, json.dumps([c.as_posix() for c in clips])
+
+        async def window(*a, **k):
+            return await real(*([sys.executable, "-c", "import sys; print(sys.argv[1])", said] if "--dialog" in a else a), **k)
+        with unittest.mock.patch.object(bridge.asyncio, "create_subprocess_exec", window):
+            st, b = await self.get("/pc/pick?what=videos&k=" + self.key)
+            got = json.loads(b)
+            self.assertEqual((st, [x["path"] for x in got]), (200, [str(c) for c in reversed(clips)]))
+            for x in got:
+                st, j = await self.start("steady", files=[x["path"]])
+                self.assertEqual(st, 200, j)
+                j = await self.done(j["id"])
+                self.assertEqual((j["state"], j["out"]), ("done", [x["path"].replace(".MP4", "_steady.mp4")]), j["step"])
+        clips[0].unlink()
+        st, j = await self.start("steady", files=[str(clips[0])])
+        self.assertEqual(st, 400)
+        self.assertIn("找不到 GOPR0002.MP4", j["error"])
 
     async def test_failure_is_explained(self):
         clip = self.dir / "broken.mp4"
@@ -168,6 +196,7 @@ class Camera(Base):
         self.assertEqual((await self.ask("camera/sx"))[1][50], 4)
         self.assertEqual((await self.ask("use=night8"))[0], 200)
         self.assertIn(b"# profile night8", (self.dir / "card/autoexec.ash").read_bytes())
+        self.assertRegex((await self.ask("dates"))[1], rb"(?m)^\d{10} 100GOPRO/GOPR0003\.JPG$")
         for bad in ("camera/sx?x", "http://x/", "use=a%20b", "camera/sx&t=1"):
             self.assertEqual((await self.ask(bad))[0], 400, bad)
         self.assertEqual((await self.get("/gp/hd2medialist?h3b=0&camera/sx"))[0], 403)
@@ -179,14 +208,42 @@ class Camera(Base):
         self.assertEqual((await self.get("/gp/gpMediaMetadata?p=/100GOPRO/GOPR0003.JPG"))[1][:2], b"\xff\xd8")
 
     async def test_looks(self):
-        """the parts of a colour look go to the program on the card, and its refusals come back as they are"""
+        """a colour look goes to the program on the card, and its refusals come back as they are"""
         hello = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])
-        self.assertEqual((hello["base"], hello["look"], hello["live"]), (0, "", ""))
-        part = "put=t%d.0=" + "A" * 2731 + "="
-        for what, code in ((part % 0, 409), ("look=new", 200), (part % 0, 200), (part % 2, 400), ("look=own,4,4,2,film.100", 404), ("look=x&y", 400)):
+        self.assertEqual([hello[k] for k in ("h3b", "look", "live", "view", "push", "card")], [3, "", "", "0", 1, sdcard.VERSION])
+
+        async def post(what, body, key=self.key):
+            async with self.http.post("http://127.0.0.1:%d/push/%s/%s" % (self.port, key, what), data=body) as r:
+                return r.status
+        self.assertEqual([await post("look", b"film.100\n\n"), await post("look", b"film.100\n\n" + b"\1" * 52608), await post("look", b"x", "0" * 16)], [200, 409, 403])
+        self.assertEqual(self.cam.worn, ["film.100"])
+        for what, code in (("look=own,4,4,2,film.100", 409), ("look=same,4,4,2,film.100", 404), ("look=x&y", 400)):
             self.assertEqual((await self.ask(what))[0], code, what[:30])
-        self.assertEqual((self.cam.root / "tmp/h3b/up/t0.0").read_bytes(), bytes(2048))
-        self.assertEqual(await self.ask("look=stock,4,4,2,stock.100"), (200, b"restart\n"))         # this camera is not listening
+        self.assertEqual(await self.ask("look=stock,4,4,2,stock.100"), (200, b"ok\n"))
+        self.assertEqual([(await self.ask(x))[0] for x in ("view=1", "view=9", "view=1,2")], [200, 404, 400])
+        self.assertEqual(json.loads((await self.get("/gp/hd2medialist?h3b"))[1])["view"], "1")
+
+    async def test_pushed_picture(self):
+        """every picture goes on to the page at once.  Being greeted once more does not shut it out"""
+        await self.get("/gp/hd2medialist?h3b")
+        await self.ask("camera/PV=%02")
+        greeting = asyncio.create_task(self.get("/gp/hd2medialist?h3b"))
+        await asyncio.sleep(.05)
+        async with self.http.get("http://127.0.0.1:%d/push/%s" % (self.port, self.key)) as r:
+            self.assertEqual(r.status, 200)
+            data, began, took = b"", time.time(), 0
+            while time.time() - began < 2.5:
+                data += await r.content.readany()
+                took += 1
+        self.assertEqual(json.loads((await greeting)[1])["push"], 1)
+        kinds = []
+        while len(data) >= 24:
+            self.assertEqual(data[:2], b"H3")
+            kinds.append(data[2])
+            data = data[24 + int.from_bytes(data[4:8], "little"):]
+        self.assertEqual([k for k in kinds if k < 2][0], 1)
+        self.assertGreater(min(len(kinds), took), 40)
+        self.assertEqual([(await self.get("/push/" + x))[0] for x in (self.key + "/now", "0" * 16, self.key + "/other")], [200, 403, 404])
 
     async def test_live_picture(self):
         """the links the page asks for reach the camera, no other command does, and a piece comes whole under its new names"""
@@ -275,7 +332,10 @@ class Pieces(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({k: (d / k).read_bytes() for k in wanted}, wanted)
             shutil.copy(d / "h3b/clean.ash", d / "autoexec.ash")                           # chosen in the app
             (d / "app/index.html").write_bytes(b"old")
+            for old in ("todo.ash", "view.ash", "viewb.ash", "size.txt"):                    # of 1.3 and 1.4
+                (d / "h3b" / old).write_bytes(b"x")
             self.assertEqual(bridge.prepare_card(d)["profile"], "clean")
+            self.assertFalse([x for x in ("todo.ash", "view.ash", "viewb.ash", "size.txt") if (d / "h3b" / x).exists()])
             self.assertEqual((d / "app/index.html").read_bytes(), wanted[Path("app/index.html")])
             self.assertEqual((d / "DCIM/100GOPRO/GOPR0001.JPG").read_bytes(), b"mine")
             (d / "update.cmd").write_bytes(b"CAMERA:1\n")

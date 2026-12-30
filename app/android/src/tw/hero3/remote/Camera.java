@@ -3,6 +3,7 @@ package tw.hero3.remote;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -10,7 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Talks to the camera.  Its Wi-Fi part (port 80) takes the commands, its web server (port 8080) has the files. */
+/** Talks to the camera.  Its Wi-Fi part (port 80) takes the commands, its web server (port 8080) has the files, the program from the card (port 8554)
+ *  pushes the live picture. */
 final class Camera {
     /** the way to the camera; on the phone it leads through the camera's Wi-Fi and no other network */
     interface Road {
@@ -28,16 +30,17 @@ final class Camera {
     }
 
     private static final Pattern QUESTION = Pattern.compile("((?:camera|bacpac)/([A-Za-z]{2}))(?:=([%A-Za-z0-9/._-]*))?");
-    private final String wifi, web;
+    private final String wifi, web, live;
     private final Diary diary;
     private final Object line = new Object();                   // the Wi-Fi part answers one question at a time
     private int asked, failed;
     volatile Road road;                                         // null: not connected
     volatile String name = "", mac = "", password = "goprohero";
 
-    Camera(String wifi, String web, Diary diary) {
+    Camera(String wifi, String web, String live, Diary diary) {
         this.wifi = wifi;
         this.web = web;
+        this.live = live;
         this.diary = diary;
     }
 
@@ -129,6 +132,29 @@ final class Camera {
         c.setRequestProperty("User-Agent", "HERO3");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (range != null) c.setRequestProperty("Range", range);
+        return c;
+    }
+
+    /** the program from the card.  body: null, or what is sent to it */
+    HttpURLConnection push(String target, byte[] body) throws IOException {
+        Road r = road;
+        if (r == null) throw new ConnectException("not connected");
+        HttpURLConnection c = r.open(new URL(live + target));
+        c.setConnectTimeout(4000);
+        c.setReadTimeout(8000);                                 // it says something every two seconds, even when there is no picture
+        c.setUseCaches(false);
+        c.setInstanceFollowRedirects(false);
+        c.setRequestProperty("User-Agent", "HERO3");
+        c.setRequestProperty("Accept-Encoding", "identity");
+        c.setRequestProperty("Connection", "close");
+        if (body == null) return c;
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setFixedLengthStreamingMode(body.length);
+        c.setRequestProperty("Content-Type", "application/octet-stream");
+        try (OutputStream o = c.getOutputStream()) {
+            o.write(body);
+        }
         return c;
     }
 

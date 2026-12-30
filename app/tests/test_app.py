@@ -16,6 +16,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import aiohttp
 import yarl
@@ -23,17 +24,24 @@ import yarl
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fakecam
+import look
+import sdcard
 import stream
 
 START = "/gp/gpExec?p=../../../../bin/sh&a=%22/tmp/fuse_d/app/start.sh%22&c=run"
 
 
-def page(*run, site=None, **files):
+def page(*run, site=None, push=None, search="", kept=None, **files):
     """expressions evaluated inside the page's program"""
-    r = subprocess.run(["node", str(HERE / "page.js")], input=json.dumps({"run": run, "site": site, "files": {k: str(v) for k, v in files.items()}}).encode(), capture_output=True)
+    r = subprocess.run(["node", str(HERE / "page.js")], input=json.dumps({"run": run, "site": site, "push": push, "search": search, "kept": kept, "files": {k: str(v) for k, v in files.items()}}).encode(), capture_output=True)
     if r.returncode:
         raise AssertionError(r.stderr.decode("utf-8", "replace")[-1500:])
     return json.loads(r.stdout)
+
+
+def photo_kind(f):
+    """how the camera says it was taken"""
+    return f.read_bytes()[1264]
 
 
 def free(n):
@@ -117,6 +125,59 @@ class Settings(unittest.TestCase):
         got = page("%s.map(([b, n]) => Number(parse(b)[n]))" % json.dumps(seen))[0]
         self.assertEqual([(n, g) for (_, n), g in zip(seen, got)], [(n, w) for (_, n), w in zip(seen, wanted)])
 
+    def test_time_lapse(self):
+        """there the camera's time is the seconds until the next picture, again and again.  What the page shows goes on all the same, also when it was closed meanwhile"""
+        self.addCleanup(self.send, "CM", 0)
+        self.addCleanup(setattr, self.r, "recording", False)
+
+        def seen(*when, kept=None):
+            """the page asks for the status at these moments, in seconds after the start of the recording: what it shows then and a little later"""
+            states = []
+            for t in when:
+                self.r.recording, self.r.busy_since = t >= 0, time.time() - t
+                states.append([t, self.status()])
+            self.r.recording = False                                                                # or it takes no other setting
+            return page("""(async (states, kept) => { let now = 0; const out = [], real = Date.now; Date.now = () => 1.8e12 + now * 1000; store.get = k => k === 'lapse' ? kept : null; store.set = (k, v) => { if (k === 'lapse') kept = v; };
+              for (const [t, b] of states) { now = t; ask = async () => Uint8Array.from(b); await look(); for (const more of [0, .5]) { now = t + more; if (cam.rec) out.push(ran()); } }
+              Date.now = real; return [out, kept]; })(%s, %s)""" % (json.dumps(states), json.dumps(kept)))[0]
+        clock = lambda s: "%02d:%02d" % (s // 60, s % 60)
+        for every in (0, 1, 2, 5, 10, 30, 60):
+            self.assertEqual((self.send("CM", 3), self.send("TI", every)), (0, 0))
+            shown, kept = seen(-1, *(i + .2 for i in range(70)))
+            self.assertEqual(shown, [[clock(i), "已拍 %d 張" % (1 + int((i + .2) / (every or .5)))] for i in range(70) for _ in (0, 1)], every)
+            again = 4000.2                                                                         # opened anew after more than an hour, and put away in between
+            for when in ((again,), (again - 3000, again), (-1, .2, again)):
+                self.assertEqual(seen(*when, kept=kept)[0][-1], ["1:06:40", "已拍 %d 張" % (1 + int(again / (every or .5)))], (every, when))
+            self.assertEqual(seen(again)[0], [["縮時中", ""]] * 2)                                  # begun without this page: it cannot know
+            self.assertEqual(seen(-1, .2, 40.2, kept=json.dumps([1.8e12 - 4e6, 0]))[0][-1][0], "00:40")
+            self.assertEqual(seen(100.2, kept=json.dumps([1.8e12 - 4e6, 0]))[0], [["縮時中", ""]] * 2)      # what it kept was another one
+        self.send("CM", 0)
+        self.assertEqual([x[0] for x in seen(-1, .2, 1.2, 2.2, 62.2)[0]], ["00:00", "00:00", "00:01", "00:01", "00:02", "00:02", "01:02", "01:02"])      # films as before
+        self.assertEqual(seen(100.2)[0], [["01:40", ""]] * 2)
+
+    def test_time_lapses_lie_apart(self):
+        """in the album they have a folder of their own, and on the phone another one than the other photos"""
+        card = [{"d": "100GOPRO", "fs": [{"n": "GOPR0001.MP4", "s": 9}, {"n": "GOPR0002.JPG", "s": 9}, {"n": "G0010003.JPG", "g": 1, "b": 3, "l": 12, "s": 9, "t": "b", "m": []}, {"n": "G0020013.JPG", "g": 2, "b": 13, "l": 1212, "s": 9, "t": "b", "m": []},
+                                         {"n": "GOPR1213.JPG", "s": 9}, {"n": "G0031214.JPG", "g": 3, "b": 1214, "l": 1216, "s": 9, "t": "b", "m": []}]}]
+        plain, series = ["G0031214.JPG", "GOPR1213.JPG", "G0010003.JPG", "GOPR0002.JPG", "GOPR0001.MP4"], ["G0020013.JPG"]
+        see = "[kind, ...drawn.map(v => v.n)]"
+        got = page("media = sortMedia(%s), tab = 'album', drawAlbum(), %s" % (json.dumps(card), see), "kind = 'photo', drawAlbum(), " + see, "enter(true), " + see, "enter(false), " + see, "kind = 'video', drawAlbum(), " + see,
+                   "ways['100GOPRO/G0031214.JPG'] = 10, enter(true), " + see,                      # three photos, but the camera says so
+                   "lies(media[1]), drawAlbum(), " + see, "lies(media[0]), drawAlbum(), " + see,   # the button with the last shot opens the place where that lies
+                   "picked = new Set([media[0]]), ways['100GOPRO/G0031214.JPG'] = 9, mark(), " + see,      # what becomes known meanwhile does not move anything under the finger
+                   "picked = null, media = media.filter(v => !lapsed(v)), drawAlbum(), " + see)
+        self.assertEqual(got[:5], [["all", *plain], ["photo", *plain[:-1]], ["lapse", *series], ["photo", *plain[:-1]], ["video", plain[-1]]])
+        self.assertEqual(got[5:], [["lapse", plain[0], *series], ["all", *plain[1:]], ["lapse", plain[0], *series], ["lapse", plain[0], *series], ["all", *plain]])
+        # onto the phone.  The camera has not been asked yet, so that comes first: ten photos, and still a time-lapse.  Where the first photo cannot be read, their number decides
+        note = list(fakecam.noted(b"\xff\xd8\xff\xd9", 10))
+        asked = page("""(async () => { const got = [], photo = Uint8Array.from(%s); link = { key: 'x' }; cam = { rec: false };
+            fetch = async u => { got.push(decodeURIComponent(String(u))); return { ok: true, status: 200, json: async () => ({ save: null }), arrayBuffer: async () => photo.buffer, ... /DCIM.*G00[23]/.test(u) && { ok: false, status: 416 } }; };
+            setTimeout = (f, ms) => (ms < 3000 && f(), 0); media = sortMedia(%s); await save(media.filter(v => v.kind === 'photo')); return got.filter(u => u.startsWith('/~/save?')).map(u => u.slice(8).split(',')); })()""" % (json.dumps(note), json.dumps(card)), search="?phone")[0]
+        names = [n for part in asked for n in part]
+        self.assertEqual((max(map(len, asked)), len(names), len(set(names))), (500, 1215, 1215))
+        self.assertEqual([sum(n.startswith("lapse:100GOPRO/G00" + g) for n in names) for g in "123"], [10, 1200, 0])
+        self.assertEqual([n for n in names if n[:5] != "lapse"][:2] + names[-1:], ["100GOPRO/G0031214.JPG", "100GOPRO/G0031215.JPG", "100GOPRO/GOPR0002.JPG"])
+
     def test_nothing_changes_while_recording(self):
         self.r.recording = True
         try:
@@ -136,12 +197,34 @@ class Card(unittest.IsolatedAsyncioTestCase):
         self.card = Path(tempfile.mkdtemp(prefix="t_card"))
         await asyncio.to_thread(fakecam.sample, self.card, False)
         shutil.copy(self.card / "h3b/plain.ash", self.card / "autoexec.ash")                       # the shortest that loads looks
-        self.wifi, self.web = free(2)
+        self.wifi, self.web, self.push = free(3)
         self.cam = fakecam.Camera(self.card, self.wifi)
-        await self.cam.serve(self.wifi, self.web)
+        await self.cam.serve(self.wifi, self.web, self.push)
         self.http = aiohttp.ClientSession(auto_decompress=False)
+        await self.hello()
+
+    async def hello(self):
         self.assertEqual((await self.get(START))[0], 200)
-        self.key = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])["key"]
+        got = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])
+        self.key = got["key"]
+        return got
+
+    async def ready(self):
+        """the camera's own colours are looked for after the first answer.  Started once, like by the page: several at a time, and the last of
+        them would still be at it when a test goes on"""
+        got = await self.hello()
+        for _ in range(100):
+            if got["base"]:
+                break
+            await asyncio.sleep(.3)
+            got = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])
+        return got
+
+    async def start(self):
+        """switched off and on again"""
+        self.cam.asleep()
+        await asyncio.to_thread(self.cam.boot)
+        return await self.ready()
 
     async def asyncTearDown(self):
         await self.http.close()
@@ -164,6 +247,7 @@ class Card(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list((await self.ask("camera/sx"))[1][50:52]), [4, 5])
         self.assertIn(b"HD3.03.03.00", (await self.ask("camera/cv"))[1])
         self.assertEqual((await self.ask("camera/VV=%63"))[1][:1], b"\1")
+        self.assertEqual((await self.ask("camera/zz")), (410, b"camera\n"))
         self.assertEqual((await self.get("/gp/hd2medialist?h3b=0000000000000000&camera/sx"))[0], 403)
         for bad in ("camera/sx;reboot", "use=../x", "use=nothere", "job=1,2", "job=1,2,7", "job=x,1,1", "bad"):
             self.assertIn((await self.ask(bad))[0], (400, 404), bad)
@@ -217,26 +301,126 @@ class Card(unittest.IsolatedAsyncioTestCase):
         for n in ("GOPR0001.MP4", "GP010001.MP4", "GOPR0002.MP4"):
             (self.card / "DCIM/100GOPRO" / n).write_bytes(b"x" * 1000)
         a = await album()
-        (self.card / "DCIM/100GOPRO/GOPR0002.LRV").write_bytes(b"x")
-        for folders in (True, False):                                                             # from the folder pages, and when there are none from the camera's program
-            self.cam.folders, self.cam.asked = folders, []
-            mine, again, how = await self.look("(async () => { const [x, y] = await Promise.all([listMedia(), listMedia()]); return x === y ? x : null; })()", "listMedia()", "diary.at(-1)")
-            self.assertEqual(mine, again)
-            self.assertRegex(how, r"album: %s, 6 items" % ("folders" if folders else "list"))
+        for n in ("GOPR0002.LRV", "GOPR0002.THM", "GOPR0001.THM"):
+            (self.card / "DCIM/100GOPRO" / n).write_bytes(b"x")
+        for way in ("names", "folders", "list"):                                                  # from the program on the card, else from the folder pages, else from the camera's program
+            self.cam.folders, self.cam.asked, folders = way != "list", [], way != "list"
+            mine, again, how = await self.look("(async () => { if (%s) link.h3b = 1; const [x, y] = await Promise.all([listMedia(), listMedia()]); if (%s) { media = x; await dated(); for (const v of x) { v.size = bytes(v); delete v.tile; } } return x === y ? x : null; })()" % (json.dumps(way != "names"), json.dumps(way == "names")), "listMedia().then(l => l.length)", "diary.at(-1)")
+            self.assertEqual(again, len(mine))
+            self.assertRegex(how, r"album: %s, 6 items" % way)
             self.assertEqual(self.cam.asked.count("gpMediaList"), 0 if folders else 2)            # two who ask at the same time share one question
             for x, y in zip(mine, a):
                 self.assertLess(abs(x.pop("size") - y["size"]), 600 * len(x["names"]) + y["size"] / 15)      # folder pages round
                 self.assertEqual(x.pop("low"), folders and x["n"] == "GOPR0002.MP4") if "low" in x else None
+                self.assertEqual(x.pop("bare", None), folders and x["n"] == "GP010001.MP4" or None) if x["n"].endswith(".MP4") and not folders else x.pop("bare", None)
                 self.assertEqual(x, {k: v for k, v in y.items() if k not in ("size", "low")})
             self.assertEqual(len(mine), len(a))
         self.cam.folders = True
-        (self.card / "DCIM/100GOPRO/GOPR0002.LRV").unlink()
+        for f in [*(self.card / "DCIM/100GOPRO").glob("*.LRV"), *(self.card / "DCIM/100GOPRO").glob("*.THM")]:
+            f.unlink()
         self.assertEqual([v["n"] for v in a], ["GOPR0016.JPG", "GOPR0014.JPG", "G0010004.JPG", "GOPR0003.JPG", "GOPR0002.MP4", "GOPR0001.MP4"])
         self.assertEqual(sorted(n for v in a for n in v["names"]), sorted(p.name for p in (self.card / "DCIM/100GOPRO").iterdir()))
         size = lambda n: "%%%02x%s" % (len("100GOPRO/" + n), "100GOPRO/" + n)
         self.assertEqual((await self.ask("camera/DF=" + size("GOPR0014.JPG")))[1], b"\0")
         self.assertEqual((await self.ask("camera/DG=" + size("G0010004.JPG")))[1], b"\0")
         self.assertEqual([v["n"] for v in await album()], ["GOPR0016.JPG", "GOPR0003.JPG", "GOPR0002.MP4", "GOPR0001.MP4"])
+
+    async def test_a_picture_out_of_a_film(self):
+        """a film without a small picture beside it: its second whole picture is found through the index and given to the decoder as the film holds it"""
+        f = self.card / "DCIM/100GOPRO/GOPR0020.MP4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=3", "-f", "lavfi", "-i", "sine=440:r=48000:d=3", "-c:v", "libx264", "-bf", "0", "-g", "15",
+                        "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", f], check=True)
+        packets = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_packets", "-of", "json", f], capture_output=True, check=True).stdout)["packets"]
+        at, size = [(int(p["pos"]), int(p["size"])) for p in packets if p["flags"].startswith("K")][1]
+        film, ask = f.read_bytes(), "(async () => still((await listMedia()).find(v => v.n === 'GOPR0020.MP4'), () => %s).then(() => 1, e => e.message))()"
+        self.cam.asked = []
+        got, again, stop, bare = await self.look("""(async () => {
+            const got = [];
+            coded = true;
+            EncodedVideoChunk = class { constructor(x) { Object.assign(this, x); } };
+            VideoDecoder = class { constructor(on) { this.on = on; } configure(x) { got.push(x.codec, x.codedWidth, x.codedHeight, btoa(String.fromCharCode(...x.description))); }
+              decode(c) { got.push(c.type, Buffer.from(c.data).toString('base64')); this.on.output({ close() { } }); } async flush() { } close() { } };
+            const how = await %s;
+            return [how, ...got];
+        })()""" % ask % "true", ask % "false", "stills.clear() || " + ask % "false", "listMedia().then(l => l.filter(v => v.bare).map(v => v.n))")
+        self.assertEqual((got[0], got[2:4], got[5]), (1, [1280, 720], "key"))
+        self.assertTrue(film[at:at + size].endswith(base64.b64decode(got[6])[-size // 2:]))
+        self.assertIn(base64.b64decode(got[4])[-20:], film[:at])                                  # the decoder's description comes from the film too
+        self.assertEqual((again, stop), (1, "not now"))                                           # kept: no second reading; nobody looks any more: none at all
+        self.assertEqual(bare, ["GOPR0020.MP4"])
+
+    async def test_days(self):
+        """the album by days: the camera's clock, the order in which the pictures were taken, and honest about a clock that was not set"""
+        d, now = self.card / "DCIM/100GOPRO", datetime.now(timezone.utc).replace(hour=0, minute=1, second=0, microsecond=0)
+        early = now - timedelta(minutes=2)                                                       # the clock of the camera knows no time zones: as if it were UTC
+        name = lambda t: "%s%d 月 %d 日" % ("" if t.year == datetime.now().year else "%d 年 " % t.year, t.month, t.day)
+        shutil.copy(d / "GOPR0016.JPG", d / "GOPR0017.JPG")
+        for f in d.iterdir():
+            t = {"GOPR0003.JPG": datetime(2013, 1, 31, 13, 31, tzinfo=timezone.utc), "GOPR0014.JPG": early}.get(f.name, now if f.name > "GOPR0015" else datetime(2012, 1, 1, 0, 5, tzinfo=timezone.utc))
+            os.utime(f, (t.timestamp(), t.timestamp()))
+        (d / "GOPR0017.THM").write_bytes(b"x")
+        st, text = await self.ask("dates")
+        self.assertEqual((st, sorted(x.split()[1] for x in text.decode().splitlines())), (200, sorted("100GOPRO/" + f.name for f in d.iterdir() if f.suffix != ".THM")))
+        days = "byDay(media).map(x => [x.name, x.all.map(v => v.n)])"
+        want = [[name(now), ["GOPR0017.JPG", "GOPR0016.JPG"]], [name(early), ["GOPR0014.JPG"]], ["日期不明", ["G0010004.JPG"]], ["2013 年 1 月 31 日", ["GOPR0003.JPG"]]]
+        plain, known, large = await self.look("(async () => { media = await listMedia(); return %s; })()" % days, "(async () => { await dated(); return %s; })()" % days, "[born(media[3]), born(media[3], 'G0010005.JPG')]")
+        self.assertEqual(plain, [["", [n for x in want for n in x[1]]]])                          # nothing is said before it is known
+        self.assertEqual((known, large), (want, [1325376300, 0]))                                 # of a group only the first is looked up
+        # a shot that the page saw being taken belongs to today at once.  When it was only there, the camera has to say from when it is
+        for live, other in ((True, name(datetime.now())), (False, "")):
+            got = await self.look("""(async () => {
+                media = await listMedia(); await dated(); cam = { linux: true, rec: false };
+                listing = Promise.resolve([{ ...media[0], n: 'GOPR0018.JPG', names: ['GOPR0018.JPG'] }, ...media]);
+                const all = document; let asked = 0;                                             // somebody looks at the album: else the card is left alone
+                document = new Proxy(all, { get: (t, k) => k !== 'querySelector' ? t[k] : q => q === '#album' ? { get hidden() { return asked++ > 0; } } : t.querySelector(q) });
+                await newest(0, %s); document = all; dating = Promise.resolve(); return %s; })()""" % (json.dumps(live), days))
+            self.assertEqual([[n, v] for n, vs in got[0] for v in vs][:2], [[other, "GOPR0018.JPG"], [name(now), "GOPR0017.JPG"]])
+        shutil.rmtree(self.card / "DCIM")
+        self.assertEqual(await self.ask("dates"), (200, b""))
+
+    async def test_a_full_card(self):
+        """the names at once, what has to be looked up in pieces, the newest first, and the next time only what is new"""
+        d = self.card / "DCIM/100GOPRO"
+        for i in range(100, 200):
+            (d / ("GOPR0%d.MP4" % i)).write_bytes(b"x" * i)
+        told = """(async () => { const got = [], was = fetch; let after = null, kept = null; store.set = (k, v) => { if (k === 'files') kept = v; }; fetch = (u, how) => { if (/&dates/.test(u)) got.push(String(u).split(',').length); return was(u, how); };
+            media = await listMedia(); const plain = media.map(v => bytes(v)); await dated(() => { after = media.filter(v => born(v)).length; }); fetch = was;
+            return [got, after, media.length, plain.every(x => x === 0), media.slice(0, 3).map(v => [v.n, bytes(v)]), media.every(v => born(v) && bytes(v)), kept]; })()"""
+        first = (await self.look(told))[0]
+        self.assertEqual(first[:6], [[40, 40, 24], 40, 104, True, [["GOPR0199.MP4", 199], ["GOPR0198.MP4", 198], ["GOPR0197.MP4", 197]], True])
+        known = "(() => { for (const [n, [t, s]] of Object.entries(JSON.parse(%s))) { made[n] = t; big[n] = s; } })()" % json.dumps(first[6])
+        (d / "GOPR0200.MP4").write_bytes(b"x" * 200)
+        again = (await self.look(known, told.replace("x === 0", "true")))[1]
+        self.assertEqual((again[0], again[2], again[5]), ([40], 105, True))
+        (d / "GOPR0190.MP4").write_bytes(b"xy")                                                   # another card, or one that was wiped: nothing of before is right any more
+        again = (await self.look(known, told.replace("x === 0", "true")))[1]
+        self.assertEqual((again[0], again[5]), ([40, 40, 25], True))
+        for bad, st in (("dates=../../etc/passwd", 400), ("dates=*", 400), ("dates=100GOPRO/GOPR9999.MP4", 200)):
+            self.assertEqual((await self.ask(bad))[0], st, bad)
+        self.assertEqual(await self.ask("dates=100GOPRO/GOPR9999.MP4"), (200, b""))
+        old = (await self.look("(async () => { const was = fetch; fetch = (u, how) => /&(dates=|names)/.test(u) ? Promise.resolve({ ok: false, status: 400 }) : was(u, how); media = await listMedia(); await dated(); fetch = was; return [diary.some(x => x.includes('album: folders, 105')), media.every(v => born(v)), media.every(known)]; })()"))[0]
+        self.assertEqual(old, [True, True, True])                                                       # a card with files of an older version
+        # photos that belong together: the camera has written into them how they were taken, and that is looked up once.  Where it is missing their number decides
+        photo = (d / "GOPR0014.JPG").read_bytes()
+        plain = photo[:2] + photo[4 + int.from_bytes(photo[4:6], "big"):]
+        for group, how, n in ((2, 10, 10), (3, 9, 29), (4, 0, 45), (5, 0, 10), (6, 11, 7), (7, 0, 6)):
+            for i in range(n):
+                (d / ("G%03d%04d.JPG" % (group, 200 + 50 * group + i))).write_bytes(fakecam.noted(plain, how) if how else plain if group < 7 else b"")
+        told = """(async () => { const asked = [], was = fetch; let kept = null; store.set = (k, v) => { if (k === 'files') kept = v; }; fetch = (u, how) => { if (how && how.headers && how.headers.Range) asked.push(String(u).slice(-12)); return was(u, how); };
+            media = await listMedia(); const guess = media.filter(lapsed).map(v => v.n).sort(); await dated(); fetch = was; return [guess, media.filter(lapsed).map(v => v.n).sort(), asked.sort(), media.every(known), kept]; })()"""
+        guess, right, asked, all_known, kept = (await self.look(told))[0]
+        self.assertEqual((guess, right), (["G0030350.JPG", "G0040400.JPG", "G0060500.JPG", "G0070550.JPG"], ["G0020300.JPG", "G0040400.JPG", "G0070550.JPG"]))
+        self.assertEqual((asked, all_known), (["G0010004.JPG", "G0020300.JPG", "G0030350.JPG", "G0040400.JPG", "G0050450.JPG", "G0060500.JPG", "G0070550.JPG"], True))
+        self.assertEqual((await self.look(told, kept={"h3b.files": kept}))[0][:3], [right, right, ["G0070550.JPG"]])                    # an empty file has nothing worth keeping
+        # everything known: nothing is asked.  After a new connection it is compared with the card once, and what is deleted is forgotten
+        quiet, once, left = (await self.look("""(async () => { let asked = 0; const was = fetch; fetch = (u, how) => { if (/&dates=/.test(u)) asked++; return was(u, how); };
+            media = await listMedia(); await dated(); asked = 0; await readAlbum(); await dating; const quiet = asked;
+            newest(0); await wait(50); stale = false; await readAlbum(); await dating; await readAlbum(); await dating; const once = asked - quiet, v = media.find(v => v.n === 'G0060500.JPG');
+            await remove([v]); return [quiet, once, [made, big, ways].filter(x => v.names.some(n => `${v.d}/${n}` in x)).length]; })()""", kept={"h3b.files": kept}))[0]
+        self.assertEqual((quiet, once, left, list(d.glob("G006*"))), (0, 1, 0, []))
+        for f in d.glob("G00[23]*"):                                                              # wiped, and the same names once more
+            f.write_bytes(fakecam.noted(plain + b"x", 19 - photo_kind(f)))
+        self.assertEqual((await self.look(told, kept={"h3b.files": kept}))[0][1], ["G0030350.JPG", "G0040400.JPG", "G0070550.JPG"])
 
     async def test_a_busy_list(self):
         """the camera's list program was cut off just before: it refuses for a while, and the page waits for it"""
@@ -246,136 +430,189 @@ class Card(unittest.IsolatedAsyncioTestCase):
                 pass
         await asyncio.sleep(1.2)
         self.assertEqual((await self.get("/gp/gpMediaList"))[0], 420)
-        self.assertEqual(await self.look("(async () => { cam = parse(new Uint8Array(56)); return (await listMedia()).length; })()"), [4])
+        self.assertEqual(await self.look("(async () => { cam = parse(new Uint8Array(56)); link.h3b = 1; return (await listMedia()).length; })()"), [4])
         self.assertGreater(self.cam.asked.count("gpMediaList"), 2)
 
     async def test_battery(self):
         """the camera's own percentage; without our file at its start only the bars"""
         read = "(async () => { const c = parse(await ask('camera/sx')); return [c.bat, c.power]; })()"
         self.assertEqual(await self.look(read), [[2, 0]])
-        await asyncio.to_thread(self.cam.boot)
+        await self.start()
         for percent, charging, want in ((64, False, [2, 64]), (100, False, [3, 100]), (3, False, [0, 3]), (42, True, [4, 42])):
             self.cam.rtos.percent, self.cam.rtos.charging = percent, charging
             self.assertEqual(await self.look(read), [want])
 
-    async def test_a_bigger_picture(self):
-        """tried while the camera runs, and only what worked is there at the next start"""
-        await asyncio.to_thread(self.cam.boot)
-        state = lambda: self.look("[link.view, link.tries]")
-        self.assertEqual((await state(), self.cam.viewfinder()), ([["0", 0]], ("432x240", "30000/1001", 8, unittest.mock.ANY)))
-        self.assertEqual(await self.ask("view=1"), (200, b"live\n"))
-        self.assertEqual((await state(), self.cam.viewfinder()[:3]), ([["0", 1]], ("864x480", "30000/1001", 4)))
-        await asyncio.to_thread(self.cam.boot)
-        self.assertEqual((await state(), self.cam.viewfinder()[0]), ([["0", 1]], "432x240"))
-        self.assertEqual((await self.ask("view=1"), await state()), ((200, b"live\n"), [["0", 2]]))
-        self.assertEqual((await self.ask("view=1,keep"), await state()), ((200, b"kept\n"), [["1", 0]]))
-        await asyncio.to_thread(self.cam.boot)
-        self.assertEqual((await state(), self.cam.viewfinder()[0]), ([["1", 0]], "864x480"))
-        await self.ask("camera/VV=%04")
-        self.assertEqual(self.cam.viewfinder()[0], "640x480")
-        self.assertEqual(await self.ask("view=0"), (200, b"live\n"))
-        self.assertEqual(self.cam.viewfinder()[:3], ("320x240", "24000/1001", 8))
+    async def test_versions(self):
+        """the app, its helper on the card and the files there belong together"""
+        said = page("[VERSION, PROGRAM]")[0]
+        self.assertEqual(((await self.hello())["card"], said), (sdcard.VERSION, [sdcard.VERSION, 3]))
+        self.assertIn('VERSION, CODE = "%s"' % sdcard.VERSION, (fakecam.ROOT / "app/android/build_app.py").read_text(encoding="utf-8"))
+
+    async def test_another_live_picture(self):
+        """the numbers are written into the camera's memory while it runs, not while it records, and are gone when it is switched off"""
+        state = lambda got: (got["view"], self.cam.viewfinder()[0])
+        self.assertEqual(state(await self.start()), ("0", "432x240"))
+        for v, size in ((2, "864x480"), (3, "1280x720"), (1, "432x240"), (4, "864x480"), (5, "864x480"), (0, "432x240")):
+            self.assertEqual(await self.ask("view=%d" % v), (200, b"ok\n"))
+            self.assertEqual(state(await self.hello()), (str(v), size))
         self.cam.rtos.recording = True
         self.assertEqual((await self.ask("view=2"))[0], 409)
         self.cam.rtos.recording = False
-        self.assertEqual([(await self.ask(x))[0] for x in ("view=5", "view=", "view=1,2", "view=x")], [404, 400, 400, 400])
-        await self.ask("use=none")
-        self.assertEqual((await state())[0][0], "")                                               # nothing on the card would load it
+        self.assertEqual([(await self.ask(x))[0] for x in ("view=6", "view=", "view=1,2", "view=x")], [404, 400, 400, 400])
+        await self.ask("view=2")
+        self.assertEqual(state(await self.start()), ("0", "432x240"))
+
+    async def test_pictures(self):
+        """as soon as they are there, over one connection; a small one while the camera records; whoever comes last gets them"""
+        await self.start()
+        await self.command("PV", 2)
+        await asyncio.sleep(1.2)                                                                  # the camera starts its web server anew
+        watch = """new Promise(r => { const got = [], t = K.tap(door(), x => got.push([x.what ? x.what.w + 'x' + x.what.h : 0, x.shot ? x.shot.t : 0, !!(x.shot && x.shot.key)]), m => { if (m.end) r([got, m.end]); }); setTimeout(() => { t.stop(); r([got, '']); }, %d); })"""
+        got, end = (await self.look(watch % 2500))[0]
+        self.assertEqual((got[0][0], got[0][2], end), ("432x240", True, ""))
+        steps = [b[1] - a[1] for a, b in zip(got, got[1:])]
+        self.assertEqual(set(steps), {3003})
+        self.assertGreater(len(got), 60)
+        await self.ask("view=2")
+        await self.command("VV", 3), await self.command("FS", 4), await self.command("VV", 3)
+        both = asyncio.gather(self.look(watch % 6000), self.after(1.5, self.command("SH", 1)), self.after(4, self.command("SH", 0)))
+        got, end = (await both)[0][0]
+        self.assertEqual(([x[0] for x in got if x[0]], end), (["864x480", "432x240", "864x480"], ""))
+        first, second = await asyncio.gather(self.look(watch % 5000), self.after(2, self.look(watch % 1000)))
+        self.assertEqual((first[0][1], second[0][1]), ("closed", ""))
+
+    async def after(self, seconds, what):
+        await asyncio.sleep(seconds)
+        return await what
+
+    async def command(self, code, value):
+        async with self.http.get("http://127.0.0.1:%d/camera/%s?t=goprohero&p=%%%02X" % (self.wifi, code, value)) as r:
+            return await r.read()
 
     async def test_the_cameras_own_colours(self):
-        """saved at every start; what is not complete is noticed, and saved once more while the camera runs, with a look and without"""
+        """taken from its memory.  What is not complete is noticed, and what is in use just now is not taken for the camera's own"""
         h3b, base = self.card / "h3b", b"".join(fakecam.cube(i) for i in range(5))
-        await asyncio.to_thread(self.cam.boot)
-        for own in (False, True):
-            if own:
-                self.assertEqual(await self.look("applyLook(fresh('film'), () => { })"), ["live"])
-            colours = self.colours()
-            self.assertEqual((await self.look("link.base"), (h3b / "base").read_bytes(), (h3b / "baseh").read_bytes()), ([1], base, fakecam.cube(6)))
-            for wrong in (b"".join(self.cam.colours()[:3]),) if own else (bytes(87680), base[:50000], base[:-9] + bytes(9)):
-                (h3b / "base").write_bytes(wrong)
-                (h3b / "new").write_bytes(wrong)
-                (self.cam.root / "tmp/h3b/base").unlink(missing_ok=True)                          # as after switching on
-                self.assertEqual(await self.look("link.base"), [0])
-                self.assertEqual(await self.ask("look=own,4,4,2,film.100"), (404, b"base\n"))
-                self.assertEqual(await self.ask("look=base"), (200, b"1\n"))
-                self.assertEqual((await self.look("link.base"), (h3b / "base").read_bytes(), self.colours()), ([1], base, colours))
-        (h3b / "new").write_bytes(bytes(87680))                                                   # a failed start does not harm what is there
-        self.assertEqual(await self.look("link.base"), [1])
+        mark = self.cam.root / "tmp/h3b/base"
+        await self.ready()                                                                        # what setting up has begun is done
+        self.assertEqual(((await self.start())["base"], (h3b / "base").read_bytes()), (1, base))
+        for wrong in (bytes(87680), base[:50000], base[:-9] + bytes(9), None):
+            (h3b / "base").write_bytes(wrong) if wrong else (h3b / "base").unlink()
+            mark.unlink()
+            self.assertEqual(((await self.ready())["base"], (h3b / "base").read_bytes()), (1, base))
+        self.cam.cpu().ww(look.CUBES + 200, 1)
+        (h3b / "base").unlink(), mark.unlink()
+        self.assertEqual((await self.hello())["base"], 0)
 
     def colours(self):
         return [hashlib.md5(t).hexdigest() for t in self.cam.colours()]
 
-    async def look(self, *run):
-        """the page's program does it by itself, over HTTP"""
-        site = "http://127.0.0.1:%d" % self.web
-        return (await asyncio.to_thread(page, "(async () => { link = await get(API, 10000, { as: 'json' }); })()", *run, site=site))[1:]
+    async def look(self, *run, kept=None):
+        """the page's program does it by itself, over HTTP.  kept: what the browser has stored"""
+        site, push = ("http://127.0.0.1:%d" % p for p in (self.web, self.push))
+        return (await asyncio.to_thread(page, "(async () => { link = await get(API, 10000, { as: 'json' }); cam = { rec: false }; })()", *run, site=site, push=push, kept=kept))[1:]
 
     async def test_looks(self):
-        """a colour look: from the page into the memory of the running camera, there and back"""
-        h3b = self.card / "h3b"
-        await asyncio.to_thread(self.cam.boot)
-        tables = self.cam.colours()
-        stock = self.colours()
-        now, how, then, share = await self.look("[link.base, link.look, link.live]", "applyLook({ ...fresh('film'), contrast: 25, warm: -40 }, () => { })", "[link.look, link.live]", """(async () => {
-            const [a, b] = await Promise.all(['base', 'baseh'].map(n => get('/videos/h3b/' + n))), f = graded(unpack(link.look));
-            return TABLES.map(([, file, n]) => Buffer.from(cube(new Uint32Array(file === 'base' ? a : b, n * CUBE + 128, 4096), f).buffer).toString('base64')); })()""")
+        """a colour look: from the page into the camera's memory, then onto the card, from where the next start takes it"""
+        await self.start()
+        tables, stock = self.cam.colours(), self.colours()
+        now, _, then, share = await self.look("[link.base, link.look, link.live]", "wear({ ...fresh('film'), contrast: 25, warm: -40 })", "[trouble, link.look, link.live]", """(async () => {
+            const own = await get('/videos/h3b/base'), f = graded(unpack(link.live));
+            return TABLES.map(n => Buffer.from(cube(new Uint32Array(own, n * CUBE + 128, 4096), f).buffer).toString('base64')); })()""")
         name = "film.100.0.25.0.0.0.0.-40.0.-2.-1.-1"
-        self.assertEqual((now, how, then), ([1, "", "none"], "live", [name, name]))
-        mine = [a[:128] + base64.b64decode(b) + a[-1024:] for a, b in zip(tables, share)]             # the camera's own first and last bytes around it
-        self.assertEqual([len(x) for x in mine], [17536] * 4)
+        self.assertEqual((now, then), ([1, "", "none"], ["", "", name]))
+        mine = [a[:128] + base64.b64decode(b) + a[-1024:] for a, b in zip(tables, share)]         # the camera's own first and last bytes around it
+        self.assertEqual([len(x) for x in mine], [17536] * 3)
         mine = [hashlib.md5(t).hexdigest() for t in mine]
-        self.assertEqual(self.colours(), mine)
-        self.assertEqual([a != b for a, b in zip(stock, mine)], [True] * 4)
-        # only the camera's own processing changes: the tables are not sent again
-        times = {t: (h3b / t).stat().st_mtime_ns for t in ("t0", "t1", "t3", "th")}
-        self.assertEqual(await self.look("applyLook({ ...unpack(link.look), sharp: 2, lift: 0 }, () => { })", "link.live", "diary.at(-1)"), ["live", name[:-8] + "2.-1.0", unittest.mock.ANY])
-        self.assertEqual((self.colours(), {t: (h3b / t).stat().st_mtime_ns for t in times}), (mine, times))
-        # switched off and on it is there again by itself, and the same goes for a table that got lost on the card: it is sent anew
-        await asyncio.to_thread(self.cam.boot)
-        self.assertEqual(self.colours(), mine)
+        self.assertEqual([a != b for a, b in zip(stock, mine)], [True] * 3)
+        self.assertEqual(self.colours(), mine + stock[3:])                                        # at once.  Photos at high ISO keep the camera's own
+        self.assertEqual([(await self.push_("/" + x))[0] for x in ("plain", "nothing")], [200, 404])
+        self.assertEqual(self.colours(), stock)
+        self.assertEqual(((await self.push_("/mine"))[0], self.colours()), (200, mine + stock[3:]))
+        self.assertEqual((await self.start())["live"], "none")                                    # not kept: gone
+        self.assertEqual(self.colours(), stock)
+        self.assertEqual((await self.look("wear(unpack('%s'))" % name, "keep()", "link.look"))[-1], name)
+        self.cam.runs = 20                                                                        # it stops soon after the start
+        got = await self.start()
+        self.assertEqual((got["look"], got["live"], self.colours()), (name, name, mine + stock[3:]))
+        got = await self.start()
+        self.assertEqual((got["look"], got["live"], self.colours()), (name, "none", stock))       # it has not proved itself
+        self.assertEqual(await self.ask("look=same,2,3,1," + name), (200, b"ok\n"))
+        self.cam.runs = 60
+        for _ in range(2):
+            got = await self.start()
+            self.assertEqual((got["live"], got["base"], self.colours()), (name, 1, mine + stock[3:]))
+        self.assertEqual(await self.ask("look=stock,4,4,2,stock.100"), (200, b"ok\n"))            # the camera's own tables and nothing on the card
+        got = await self.start()
+        self.assertEqual((self.colours(), got["look"], got["live"]), (stock, "", "none"))
+        self.assertFalse([x for x in ("look.ash", "look.on", "look.txt") if (self.card / "h3b" / x).exists()])
+
+    async def push_(self, what, data=None, key=None):
+        url = "http://127.0.0.1:%d/%s%s" % (self.push, key or self.key, what)
+        async with (self.http.post(url, data=data) if data is not None else self.http.get(url)) as r:
+            return r.status, await r.read()
+
+    async def test_looks_once_more(self):
+        """what is on the card already is not sent again, and what got lost there is"""
+        h3b = self.card / "h3b"
+        await self.start()
+        plain = self.cam.colours()
+        await self.look("wear(fresh('film'))", "keep()")
+        times = {t: (h3b / t).stat().st_mtime_ns for t in look.CARD_CUBES}
+        name = (await self.look("wear({ ...unpack(link.live), sharp: 2, lift: 0 })", "keep()", "link.look"))[-1]
+        self.assertEqual({t: (h3b / t).stat().st_mtime_ns for t in times}, times)
+        self.assertEqual((name[-7:], (await self.start())["live"]), (".2.-1.0", name))
+        mine = self.colours()
         (h3b / "t1").unlink()
-        self.assertEqual(await self.look("applyLook({ ...unpack(link.look), sharp: -2 }, () => { })"), ["live"])
-        self.assertEqual((self.colours(), (h3b / "t1").stat().st_size), (mine, 17536))
+        got = await self.look("wear({ ...unpack(link.live), sharp: -2 })", "keep()", "link.look", "wear({ ...unpack(link.live), warm: 1 })", "wear({ ...unpack(link.live), warm: 0 })", "keep()", "link.look")
+        self.assertEqual((got[2], got[-1].split(".")[-3:], (h3b / "t1").stat().st_size), ("", ["-2", "-1", "0"], 17536))
+        await self.start()
+        self.assertEqual(self.colours(), mine)
         # a look with no strength is the camera's own picture again, but for the last bit or two
-        self.assertEqual(await self.look("applyLook({ ...fresh('std'), strength: 0 }, () => { })"), ["live"])
-        for a, b in zip(tables, self.cam.colours()):
+        await self.look("wear({ ...fresh('std'), strength: 0 })")
+        for a, b in zip(plain, self.cam.colours()):
             a, b = (struct.unpack("<4096I", t[128:128 + 16384]) for t in (a, b))
             self.assertLessEqual(max(abs((x >> s & 1023) - (y >> s & 1023)) for x, y in zip(a, b) for s in (0, 10, 20)), 2)
-        self.assertEqual(await self.ask("look=stock,4,4,2,stock.100"), (200, b"live\n"))                  # not in the page any more: the camera's own tables and nothing on the card
-        self.assertEqual((self.colours(), await self.look("link.look", "inUse()")), (stock, ["", None]))
-        self.assertFalse((h3b / "look.ash").exists() or (h3b / "look.txt").exists())
 
     async def test_looks_refused(self):
         """what does not fit is not begun, and the page is told why"""
-        put = "put=t%s.%s=" + "A" * 2731 + "="
-        for what, code, why in (("look=own,4,4,2,film.100", 404, b"base"), ("look=same,4,4,2,film.100", 404, b"tables"), ("look=own,9,4,2,x", 400, b"request"), ("look=own,4,4,2,x;y", 400, b"characters"), ("look=own,4,4,2,x,y", 400, b"name"),
-                                ("look=own,4,4,2," + "x" * 101, 400, b"name"), (put % (0, 0), 409, b"new"), ("look=new", 200, b"ok"), (put % (0, 0), 200, b"ok"), (put % (2, 0), 400, b"request"), (put % (0, 8), 400, b"request"), ("put=t0.1=AAAA", 400, b"size")):
+        for what, code, why in (("look=own,4,4,2,film.100", 409, b"new"), ("look=same,4,4,2,film.100", 404, b"tables"), ("look=keep", 400, b"request"), ("look=own,9,4,2,x", 400, b"request"), ("look=own,4,4,2,x;y", 400, b"characters"),
+                                ("look=own,4,4,2,x,y", 400, b"name"), ("look=own,4,4,2," + "x" * 101, 400, b"name")):
             self.assertEqual(await self.ask(what), (code, why + b"\n"), what[:40])
-        await asyncio.to_thread(self.cam.boot)
+        got = await self.start()
         stock = self.colours()
-        self.assertEqual(await self.ask("look=own,4,4,2,film.100"), (400, b"parts\n"))                     # 31 of 32 are missing
+        self.assertEqual([(await self.push_("/look", b"film.100\n\n" + t))[0] for t in (bytes(52608), bytes(99))], [409, 409])
+        self.assertEqual((await self.push_("/look", b"film.100\n\n", "0" * 16))[0], 403)
         self.cam.rtos.recording = True
         self.assertEqual(await self.ask("look=stock,5,4,2,stock.100"), (409, b"recording\n"))
         self.cam.rtos.recording = False
-        self.assertEqual(self.colours(), stock)
+        self.assertEqual((self.colours(), got["live"]), (stock, "none"))
+        self.assertFalse([x for x in ("look.ash", "look.on", "look.txt", "t0") if (self.card / "h3b" / x).exists()])
 
     async def test_looks_and_profiles(self):
         """a look needs a profile that loads it: without one, plain is switched on; without our files at the start nobody claims that a look is in use"""
-        auto, now = self.card / "autoexec.ash", lambda: self.get("/gp/hd2medialist?h3b")
-        await asyncio.to_thread(self.cam.boot)
+        auto = self.card / "autoexec.ash"
+        await self.start()
         self.assertEqual((await self.ask("use=none"))[0], 200)
-        self.assertEqual(await self.look("applyLook(fresh('sea'), () => { })", "link.use"), ["live", "plain"])
+        self.assertEqual((await self.look("wear(fresh('sea'))", "keep()", "news()", "link.use"))[-1], "plain")
         self.assertIn(b"look.ash", auto.read_bytes())
         self.assertEqual((await self.ask("use=none"))[0], 200)
+        got = await self.start()
+        self.assertEqual((got["use"], got["live"], got["view"], got["look"].split(".")[0]), ("", "", "0", "sea"))
+        auto.write_bytes(b"sleep 1\necho mine > d:\\x.txt\n")                                          # somebody else's file is kept
+        self.assertEqual(await self.ask("look=stock,5,4,2,stock.100"), (200, b"ok\n"))
+        self.assertEqual(((self.card / "h3b/last.ash").read_bytes()[:7], auto.read_bytes()), (b"sleep 1", (self.card / "h3b/plain.ash").read_bytes()))
+
+    async def test_started_again_without_us(self):
+        """then the camera's own program is back, and says something to every question: the page does not take that for a yes"""
+        await self.start()
+        tell = "order('view=1').then(() => 'done', e => e.message)"
+        self.assertEqual(await self.look(tell, "anew", "order('view=6').catch(e => e.message)", "anew"), ["done", False, "HTTP 404", False])
         self.cam.asleep()
         await asyncio.to_thread(self.cam.boot)
-        self.assertEqual((await self.get(START))[0], 200)
-        got = json.loads((await now())[1])
-        self.assertEqual((got["use"], got["live"], got["look"].split(".")[0]), ("", "", "sea"))
-        auto.write_bytes(b"sleep 1\necho mine > d:\\x.txt\n")                                          # somebody else's file is kept
-        self.key = got["key"]
-        self.assertEqual(await self.ask("look=stock,5,4,2,stock.100"), (200, b"restart\n"))              # nobody listens in the camera
-        self.assertEqual(((self.card / "h3b/last.ash").read_bytes()[:7], auto.read_bytes()), (b"sleep 1", (self.card / "h3b/plain.ash").read_bytes()))
+        site, ours = "http://127.0.0.1:%d" % self.web, "link = { h3b: 3, key: '%s' }" % self.key
+        self.assertEqual((await asyncio.to_thread(page, ours, tell, "anew", site=site))[1:], ["HTTP 403", True])
+        await self.hello()                                                                        # started by another phone: it has another key
+        self.assertEqual((await asyncio.to_thread(page, ours, tell, "anew", site=site))[1:], ["HTTP 403", True])
 
     async def test_asleep(self):
         await self.ask("bacpac/PW=%00")
@@ -447,6 +684,32 @@ class Looks(unittest.TestCase):
 
 class Live(unittest.TestCase):
     """the page's own player: pieces of the camera's stream become a film the browser can take"""
+
+    def test_a_bad_way(self):
+        """a step down when pictures are left out although those that come are in time; and what to do when the phone is too close to the camera"""
+        run = """(() => {
+            const said = []; toast = x => said.push(x); note = () => { };
+            cam = { rec: false, mode: 0, fov: 0 }; link = { view: '2', boot: 'b' }; down = poor = fair = loud = warned = 0;
+            const v = { since: performance.now() - 20000, size: [864, 480] }, f = { came: 0, lost: 0, behind: 0, step: 16.7, said: '' };
+            return %s.map(([times, came, lost, pause, signal]) => { while (times--) { f.came += came; f.lost += lost; f.pause = pause; f.signal = signal && [signal, 1, 58]; judge(f, v); } return [down, said.length, (said.at(-1) || '').slice(0, 8)]; });
+        })()"""
+        steps = [[[9, 60, 0, 20, -40]], [[9, 60, 1, 120, None]], [[2, 36, 24, 60, -40], [1, 36, 24, 60, -40]], [[4, 60, 0, 150, -15], [1, 60, 0, 150, -15], [60, 60, 0, 150, -15]], [[20, 60, 0, 30, -15]],
+                 [[1, 60, 0, 60, -40], [1, 20, 100, 60, -40], [1, 60, 0, 60, -40], [1, 20, 100, 60, -40]], [[3, 60, 0, 60, -40], [1, 20, 100, 60, -40], [20, 60, 0, 60, -40], [1, 20, 100, 60, -40]], [[2, 20, 100, 200, -20]]]
+        self.assertEqual(page(*(run % json.dumps(x) for x in steps)), [
+            [[0, 0, ""]], [[0, 0, ""]],                                         # one picture now and then is no reason, and neither is a pause
+            [[0, 0, ""], [1, 1, "Wi‑Fi 變慢"[:8]]],
+            [[0, 0, ""], [0, 1, "手機離相機太近，"], [0, 1, "手機離相機太近，"]],       # said once
+            [[0, 0, ""]],                                                       # it goes well all the same
+            [[0, 0, ""], [0, 0, ""], [0, 0, ""], [1, 1, "Wi‑Fi 變慢"[:8]]],       # what was left out is told every other second
+            [[0, 0, ""]] * 4,                                                   # a jam now and then
+            [[1, 1, "手機離相機太近，"]]])                                       # that is why
+        # next to the camera at once to what gets through there.  And while a look is on its way to the camera the pictures have to wait: that says nothing
+        got = page(*("""(() => { toast = note = () => { }; store.get = k => k === 'view' ? '4' : null;
+            cam = { rec: false, mode: 0, fov: 0 }; link = { view: '4', boot: 'b' }; down = poor = fair = loud = warned = 0; dressing = %s;
+            const v = { since: performance.now() - 20000, size: [864, 480] }, f = { came: 0, lost: 0, behind: 300, step: 8.3, pause: 300, said: '', signal: [%d, 1, 72] }, out = [];
+            for (let i = 0; i < 4; i++) { f.came += 20; f.lost += 100; judge(f, v); if (i === 1) dressing = null; }
+            return grade(); })()""" % x for x in (("null", -18), ("null", -45), ("Promise.resolve()", -45))))
+        self.assertEqual(got, ["5", "2", "4"])
 
     @classmethod
     def setUpClass(cls):
@@ -523,8 +786,8 @@ class Live(unittest.TestCase):
         raw, _ = stream.pieces("432x240", 1)
         units = [u for u in raw.split(b"\0\0\0\1") if u]
         plain = next(u for u in units if u[0] & 31 == 7)
-        size, mine, other = page("(d => [d.w, d.h])(describe(Uint8Array.from(Buffer.from('%s', 'hex'))))" % camera,
-                                 *("Buffer.from(describe(Uint8Array.from(Buffer.from('%s', 'hex'))).sps).toString('hex')" % s for s in (camera, plain.hex())))
+        size, mine, other = page("(d => [d.w, d.h])(K.describe(Uint8Array.from(Buffer.from('%s', 'hex'))))" % camera,
+                                 *("Buffer.from(K.describe(Uint8Array.from(Buffer.from('%s', 'hex'))).sps).toString('hex')" % s for s in (camera, plain.hex())))
         self.assertEqual(size, [432, 240])
 
         def read(sps):

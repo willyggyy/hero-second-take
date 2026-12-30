@@ -2,6 +2,14 @@
 /firmware-stock/
 /flash/
 UPDATE.zip
+# HERO+ LCD：記憶卡檔案裡有 GoPro 的圖，用 python hero-plus-lcd/build.py 自己產生
+/hero-plus-lcd/card/
+/hero-plus-lcd/card-arrows/
+/hero-plus-lcd/menu/card/
+/hero-plus-lcd/menu/card-arrows/
+/hero-plus-lcd/menu/made/
+/hero-plus-lcd/reading-tools/run/lcd/
+*.pkl
 *-firmware.bin
 WF3.03-app.bin
 

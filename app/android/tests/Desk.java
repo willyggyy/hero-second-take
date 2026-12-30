@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * The Android app without the phone: the same server and the same logic, with a stand-in for what only a phone can do.
- * java tw.hero3.remote.Desk PORT CAMERA_WIFI_PORT CAMERA_WEB_PORT APP_FOLDER WORK_FOLDER
+ * java tw.hero3.remote.Desk PORT CAMERA_WIFI_PORT CAMERA_WEB_PORT APP_FOLDER WORK_FOLDER CAMERA_PUSH_PORT
  * Commands in the file WORK_FOLDER/cmd:  radio on|off   manual on|off   old on|off   wrong on|off   othermac on|off   vpn on|off   full on|off   away   quit
  */
 final class Desk implements Phone {
@@ -119,10 +119,55 @@ final class Desk implements Phone {
     }
 
     @Override
-    public Slot shelf(String file, long size, long when) throws IOException {
-        File f = new File(work, file.substring(file.indexOf('/') + 1)), part = new File(f.getPath() + ".part");
+    public boolean shows() {
+        return is("shows");
+    }
+
+    /** as Picture does it, but nobody sees it */
+    @Override
+    public String show(InputStream pictures, Runnable quit, java.util.function.Consumer<String> ear) {
+        Reel r = new Reel(pictures);
+        double next = Reel.clock() + 200;
+        try {
+            for (; ; ) {
+                Reel.Shot s = r.next();
+                if (s.kind != null) ear.accept("{\"size\":[" + s.kind.w + "," + s.kind.h + "]}");
+                if (Reel.clock() < next) continue;
+                next += 200;
+                ear.accept(String.format("{\"facts\":{\"came\":%d,\"lost\":%d,\"bytes\":%d,\"behind\":%d,\"said\":%s,\"shown\":%d}}", r.came, r.lost, r.bytes, r.behind(), Server.quote(r.said), r.came));
+            }
+        } catch (IOException e) {
+            tell("shown " + r.came);
+            return e.toString();
+        }
+    }
+
+    @Override
+    public void place(int[] box) {
+        tell("place " + java.util.Arrays.toString(box));
+    }
+
+    @Override
+    public byte[] shot() {
+        return is("shows") ? new byte[]{1, 2, 3} : null;
+    }
+
+    @Override
+    public int[] signal() {
+        return null;
+    }
+
+    private static String hex(byte[] b, int from, int to) {
+        StringBuilder s = new StringBuilder();
+        for (int i = from; i < to; i++) s.append(String.format("%02x", b[i]));
+        return s.toString();
+    }
+
+    @Override
+    public Slot shelf(String folder, String file, long size, long when) throws IOException {
+        File d = folder.equals(USUAL) ? work : new File(work, folder), f = new File(d, file.substring(file.indexOf('/') + 1)), part = new File(f.getPath() + ".part");
         if (f.length() == size) return null;
-        if (is("full")) throw new IOException("no space left");
+        if (is("full") || !d.isDirectory() && !d.mkdir()) throw new IOException("no space left");
         OutputStream out = new FileOutputStream(part);
         return new Slot() {
             @Override
@@ -169,6 +214,21 @@ final class Desk implements Phone {
     }
 
     public static void main(String[] a) throws Exception {
+        if (a[0].equals("reel")) {                      // what the app makes of a live stream that is in a file
+            Reel r = new Reel(new FileInputStream(a[1]));
+            StringBuilder s = new StringBuilder();
+            try {
+                for (; ; ) {
+                    Reel.Shot x = r.next();
+                    s.append(s.length() == 0 ? "[" : ",").append("[").append(x.kind == null ? "null" : "[" + x.kind.w + "," + x.kind.h + ",\"" + hex(x.kind.sps, 0, x.kind.sps.length) + "\",\"" + hex(x.kind.pps, 0, x.kind.pps.length) + "\"]").append(",").append(Math.round(x.time * 90)).append(",").append(x.key);
+                    for (int[] p : x.parts) s.append(",\"").append(hex(x.data, p[0], p[1])).append("\"");
+                    s.append("]");
+                }
+            } catch (java.io.EOFException e) {
+                tell(s + "]");
+            }
+            return;
+        }
         if (a[0].equals("film")) {
             try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(a[1], "rw")) {
                 tell("" + Film.shift(f.getChannel(), f.getChannel(), Long.parseLong(a[2])));
@@ -180,7 +240,7 @@ final class Desk implements Phone {
         Desk phone = new Desk(Integer.parseInt(a[1]), new File(a[3]), new File(a[4]));
         phone.work.mkdirs();
         Diary diary = new Diary(new File(phone.work, "diary.txt"));
-        Camera camera = new Camera("http://127.0.0.1:" + a[1], "http://127.0.0.1:" + a[2], diary);
+        Camera camera = new Camera("http://127.0.0.1:" + a[1], "http://127.0.0.1:" + a[2], "http://127.0.0.1:" + a[5], diary);
         Finder finder = new Finder(phone, camera, diary);
         Saver saver = new Saver(phone, camera, diary);
         saver.whenLost(finder::follow);

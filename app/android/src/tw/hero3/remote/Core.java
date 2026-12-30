@@ -31,7 +31,7 @@ final class Core {
         }
         diary.add("---- HERO3 " + version + ", " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + " (" + Build.VERSION.SDK_INT + "), " + web);
         phone = new AndroidPhone(c, diary);
-        camera = new Camera("http://10.5.5.9", "http://10.5.5.9:8080", diary);
+        camera = new Camera("http://10.5.5.9", "http://10.5.5.9:8080", "http://10.5.5.9:8554", diary);
         finder = new Finder(phone, camera, diary);
         saver = new Saver(phone, camera, diary);
         saver.whenLost(finder::follow);

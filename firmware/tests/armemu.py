@@ -329,6 +329,9 @@ class CPU:
                 n = w >> 7 & 31; r[rd] = (r[w >> 16 & 15] & 0xFFFF) | ((rm << n) & 0xFFFF0000); r[15] = npc; return
             if (w & 0x0FF00070) == 0x06800050:
                 n = w >> 7 & 31 or 32; r[rd] = (r[w >> 16 & 15] & 0xFFFF0000) | ((s32(rm) >> n) & 0xFFFF); r[15] = npc; return
+            if (w & 0x0FF000D0) == 0x07500010:                      # smmul, smmla
+                v = s32(r[w & 15]) * s32(r[w >> 8 & 15]) + (s32(r[w >> 12 & 15]) << 32 if (w >> 12 & 15) != 15 else 0) + (w >> 5 & 1) * (1 << 31)
+                r[w >> 16 & 15] = v >> 32 & M; r[15] = npc; return
             raise Undefined("%08X: %08X" % (pc, w))
         if k in (2, 3):                                         # ldr / str
             rn = w >> 16 & 15; rd = w >> 12 & 15; off = w & 0xFFF if k == 2 else self.shift(w)[0]

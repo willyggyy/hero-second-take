@@ -7,6 +7,7 @@ import json
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -22,9 +23,9 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / "app" / "android")]
 import build_app
 import fakecam
-from test_app import free
+from test_app import START, free
 
-PLAIN = ["Phone", "Diary", "Camera", "Finder", "Saver", "Server", "Film"]
+PLAIN = ["Phone", "Diary", "Camera", "Finder", "Saver", "Server", "Film", "Reel"]
 
 
 def compile_desk(to):
@@ -47,12 +48,12 @@ class Phone(unittest.IsolatedAsyncioTestCase):
             raise
         self.card, self.work = t / "card", t / "work"
         await asyncio.to_thread(fakecam.sample, self.card, False)
-        self.wifi, self.web, port = free(3)
+        self.wifi, self.web, push, port = free(4)
         self.cam = fakecam.Camera(self.card, self.wifi)
-        await self.cam.serve(self.wifi, self.web)
+        await self.cam.serve(self.wifi, self.web, push)
         self.work.mkdir()
         with open(self.work / "out.txt", "wb") as out:
-            self.desk = subprocess.Popen(desk + [str(port), str(self.wifi), str(self.web), str(ROOT / "app"), str(self.work)], stdout=out, stderr=subprocess.STDOUT)
+            self.desk = subprocess.Popen(desk + [str(port), str(self.wifi), str(self.web), str(ROOT / "app"), str(self.work), str(push)], stdout=out, stderr=subprocess.STDOUT)
         for _ in range(200):
             if (self.work / "address.txt").exists() and (self.work / "address.txt").stat().st_size:
                 break
@@ -218,8 +219,7 @@ class Phone(unittest.IsolatedAsyncioTestCase):
         start = re.search(r"const START = '([^']+)'", (ROOT / "app" / "index.html").read_text(encoding="utf-8"))[1]
         self.assertEqual((await self.get(start))[0], 200)
         helper = "/gp/hd2medialist?h3b=%s&" % json.loads((await self.get("/gp/hd2medialist?h3b"))[1])["key"]
-        part = "put=t0.0=" + "A" * 2731 + "="                                                      # the longest thing the page sends
-        self.assertEqual([(await self.get(helper + q))[:2] for q in (part, "look=new", part)], [(409, b"new\n"), (200, b"ok\n"), (200, b"ok\n")])
+        self.assertEqual([(await self.get(helper + q))[:2] for q in ("look=own,4,4,2,film.100", "view=2", "view=9")], [(409, b"new\n"), (200, b"ok\n"), (404, b"card\n")])
         await self.button("power")
         self.assertEqual((await self.get("/~/ask?camera/sx"))[0], 410)                             # asleep: the page gets to know
         self.assertEqual((await self.get("/~/ask?bacpac/se"))[1][9], 0)
@@ -251,6 +251,88 @@ class Phone(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((code, piece[:1], len(piece) % 188), (200, b"G", 0))
         self.assertEqual(piece, (self.cam.root / "var" / "www" / "live" / names[-1]).read_bytes())
 
+    async def test_pushed_picture(self):
+        """every picture goes on to the page at once, and a colour look the other way"""
+        await self.connect()
+        await self.get("/videos/app/")
+        self.assertEqual((await self.get(START))[0], 200)
+        key = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])["key"]
+        await self.get("/~/ask?camera/PV=%02")
+        async with self.http.get(self.base + "/push/" + key) as r:
+            self.assertEqual(r.status, 200)
+            data, began, took = b"", time.time(), 0
+            while time.time() - began < 2.5:
+                data += await r.content.readany()
+                took += 1
+        kinds, times = [], []
+        while len(data) >= 24:
+            mark, kind, lost, n, t = struct.unpack("<2sBBII", data[:12])
+            self.assertEqual((mark, lost), (b"H3", 0))
+            kinds.append(kind)
+            if kind < 2:
+                times.append(t)
+            data = data[24 + n:]
+        first = [k for k in kinds if k < 2][0]
+        self.assertEqual((first, {b - a for a, b in zip(times, times[1:])}), (1, {3003}))
+        self.assertGreater(min(len(times), took), 40)                 # not kept back until a buffer is full
+        self.assertEqual([(await self.get("/push/" + x))[0] for x in (key + "/now", "0" * 24, key + "/other", "../x", key + "/look")], [200, 403, 404, 404, 404])
+
+        async def post(what, body):
+            async with self.http.post(self.base + "/push/" + what, data=body) as r:
+                return r.status
+        self.assertEqual([await post(key + "/look", b"film.100\n\n"), await post(key + "/look", b"film.100\n\n" + b"\1" * 52608), await post(key, b"x"), await post(key + "/look", bytes(100000))], [200, 409, 405, 400])
+        self.assertEqual(self.cam.worn, ["film.100"])
+
+    async def test_picture_of_its_own(self):
+        """the phone shows the live picture itself: it reads the stream as the page does, tells the page how it goes, and stops when the page goes away"""
+        await self.connect()
+        self.assertEqual((await self.get(START))[0], 200)
+        key = json.loads((await self.get("/gp/hd2medialist?h3b"))[1])["key"]
+        await self.get("/~/ask?camera/PV=%02")
+        self.assertEqual([(await self.get("/~/" + x))[0] for x in ("live?" + key, "shot")], [501, 404])          # this one cannot: the browser has to do it
+        async with self.http.get(self.base + "/push/" + key) as r:
+            data, began = b"", time.time()
+            while time.time() - began < 1.5:
+                data += await r.content.readany()
+        # the same stream with the description that the real camera sends, and with one that has a scaling list and tells more about itself
+        stream = self.work / "stream.bin"
+        real = bytes.fromhex("27640020ac34c80d83db016e020202800001f480ea6074300219000219 15de5c686004320004322bbcb87708".replace(" ", ""))
+        out = bytearray()
+        for i, sps in enumerate((None, real, bytes.fromhex("6764001facd940a02ff9610000030001000003003c8f18319600"))):
+            nal = b"" if sps is None else b"\0\0\0\1" + sps + b"\0\0\1\x28\xee\x3c\xb0\0\0\1\x25\x88\x84\0\0\3\1\x7f"
+            out += data if sps is None else struct.pack("<2sBBIIIII", b"H3", 1, 0, len(nal), 7 + i, 0, 0, 0) + nal
+        stream.write_bytes(out)
+        java = subprocess.run(self.desk.args[:self.desk.args.index("tw.hero3.remote.Desk") + 1] + ["reel", str(stream)], capture_output=True, text=True)
+        self.assertEqual(java.returncode, 0, java.stderr)
+        java = json.loads(java.stdout)
+        page = subprocess.run(["node", str(HERE / "page.js")], input=json.dumps({"files": {"stream": str(stream)}, "run": ["""(() => {
+            const cut = K.slicer(), open = K.opener(), hex = b => Buffer.from(b).toString('hex'), out = [];
+            for (const p of cut(stream)) if (p.kind < 2) { const { what, shot } = open(K.units(p.data), p.t); if (shot) out.push([what ? [what.w, what.h, hex(what.sps), hex(what.pps)] : null, p.t, shot.key, ...shot.nal.map(hex)]); }
+            return out; })()"""]}).encode(), capture_output=True)
+        self.assertEqual(page.returncode, 0, page.stderr[-900:])
+        page = json.loads(page.stdout)[0]
+        self.assertGreater(len(page), 30)
+        self.assertEqual([[x[0], *x[2:]] for x in java], [[x[0], *x[2:]] for x in page])
+        n = len(page) - 2
+        self.assertEqual([b[1] - a[1] for a, b in zip(java[:n], java[1:n])], [b[1] - a[1] for a, b in zip(page[:n], page[1:n])])
+        self.assertEqual([x[0][:2] for x in java[-2:]], [[864, 480], [640, 360]])
+        # and now it can
+        await self.do("shows on")
+        self.assertEqual((await self.get("/~/shot"))[:2], (200, b"\1\2\3"))
+        self.assertEqual([(await self.get("/~/" + x))[0] for x in ("place?1,2,300,-4", "live?" + "0" * 24)], [200, 403])
+        async with self.http.get(self.base + "/~/live?" + key) as r:
+            self.assertEqual(r.status, 200)
+            lines = [json.loads(await r.content.readline()) for _ in range(6)]
+        self.assertEqual((lines[0], sorted(lines[1]["facts"])[:4]), ({"size": [432, 240]}, ["behind", "bytes", "came", "lost"]))
+        self.assertGreater(lines[5]["facts"]["came"], lines[1]["facts"]["came"] + 10)
+        for _ in range(40):
+            await asyncio.sleep(.1)
+            if "shown " in (self.work / "out.txt").read_text(encoding="utf-8", errors="replace"):
+                break
+        said = (self.work / "out.txt").read_text(encoding="utf-8", errors="replace")
+        self.assertIn("place [1, 2, 300, -4]", said)
+        self.assertIn("shown ", said)                                 # it has stopped, although nobody told it
+
     async def test_saving(self):
         await self.connect()
         big = random.Random(3).randbytes(14000000)
@@ -272,6 +354,7 @@ class Phone(unittest.IsolatedAsyncioTestCase):
         await self.button("shutter")
         s = await self.until(lambda s: not s["save"]["busy"], 20)
         self.assertEqual({k: s["save"][k] for k in ("of", "bad", "now", "full")}, {"of": 3, "bad": 1, "now": 3, "full": False})
+        self.assertEqual(s["save"]["where"], "HERO3")
         self.assertEqual((self.work / "GOPR0020.MP4").read_bytes(), big)
         self.assertEqual((self.work / "GOPR0003.JPG").read_bytes(), (self.card / "DCIM/100GOPRO/GOPR0003.JPG").read_bytes())
         self.assertAlmostEqual((self.work / "GOPR0003.JPG").stat().st_mtime, (self.card / "DCIM/100GOPRO/GOPR0003.JPG").stat().st_mtime, delta=2)
@@ -282,6 +365,15 @@ class Phone(unittest.IsolatedAsyncioTestCase):
         await self.app("save?100GOPRO/GOPR0020.MP4")
         s = await self.until(lambda s: not s["save"]["busy"])
         self.assertEqual((s["save"]["bad"], time.time() - t < 1), (0, True))
+        # the photos of a time-lapse have a folder of their own
+        await self.app("save?lapse:100GOPRO/G0010004.JPG,lapse:100GOPRO/G0010005.JPG,other:100GOPRO/G0010006.JPG")
+        s = await self.until(lambda s: not s["save"]["busy"])
+        self.assertEqual((s["save"]["of"], s["save"]["bad"], s["save"]["where"]), (2, 0, "HERO3 縮時"))
+        self.assertEqual({f.name: f.read_bytes() for f in (self.work / "HERO3 縮時").iterdir()}, {n: (self.card / "DCIM/100GOPRO" / n).read_bytes() for n in ("G0010004.JPG", "G0010005.JPG")})
+        self.assertFalse((self.work / "G0010004.JPG").exists())
+        await self.app("save?lapse:100GOPRO/G0010007.JPG,100GOPRO/GOPR0016.JPG")
+        s = await self.until(lambda s: not s["save"]["busy"])
+        self.assertEqual((s["save"]["bad"], s["save"]["where"], (self.work / "GOPR0016.JPG").exists()), (0, "HERO3」和「HERO3 縮時", True))
         # stopped, and a phone without room
         (self.work / "GOPR0020.MP4").unlink()
         await self.app("save?100GOPRO/GOPR0020.MP4,100GOPRO/GOPR0014.JPG")

@@ -21,6 +21,9 @@ GUARDED = {                                                       # looked at on
 INLINE = {
     "AndroidPhone.watch": {"android/content/Context.registerReceiver"},                                       # >= 33
     "AndroidPhone.saving": set(),
+    "AndroidPhone.signal": {"android/net/wifi/WifiInfo.getRxLinkSpeedMbps", "android/net/wifi/WifiInfo.getTxLinkSpeedMbps"},      # >= 29
+    "Picture.decoders": {"android/media/MediaCodecInfo.isHardwareAccelerated"},                                 # >= 29
+    "Picture$Showing$Decoder.rate": {"android/view/Surface.setFrameRate"},                                      # >= 30, where it is called
     "SaveService.onStartCommand": {"android/app/Service.startForeground"},                                      # >= 29
     "MainActivity.bars": {"android/view/View.getWindowInsetsController", "android/view/WindowInsetsController.setSystemBarsBehavior", "android/view/WindowInsetsController.hide", "android/view/WindowInsetsController.show", "android/view/WindowInsets$Type.systemBars"},      # >= 30
 }

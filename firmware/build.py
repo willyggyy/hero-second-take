@@ -26,7 +26,7 @@ def flash_files(options=None):
     return {package.NAME: package.replace_main(data, body), "update.cmd": package.UPDATE_CMD}, changes
 
 
-APP = ("index.html", "icon.png", "start.sh", "api.sh")
+APP = ("index.html", "icon.png", "start.sh", "api.sh", "live")            # live: firmware/src/cc.py makes it of live.c
 
 
 def card_files(options=None, extras=None):

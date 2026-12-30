@@ -1,14 +1,13 @@
 own d:\h3b\own.ash
-stock d:\h3b\stock.ash
-light0 writew 0xC07F8782 92
-light1 writew 0xC07F8782 101
-light2 writew 0xC07F8782 110
-light3 writew 0xC07F8782 119
-light4 writew 0xC07F8782 128
-light5 writew 0xC07F8782 142
-light6 writew 0xC07F8782 156
-light7 writew 0xC07F8782 170
-light8 writew 0xC07F8782 184
+light0 writel 0xC050AB54 0xE3A0105C
+light1 writel 0xC050AB54 0xE3A01065
+light2 writel 0xC050AB54 0xE3A0106E
+light3 writel 0xC050AB54 0xE3A01077
+light4 writel 0xC050AB54 0xE1DC11FC
+light5 writel 0xC050AB54 0xE3A0108E
+light6 writel 0xC050AB54 0xE3A0109C
+light7 writel 0xC050AB54 0xE3A010AA
+light8 writel 0xC050AB54 0xE3A010B8
 sharp0 writew 0xC07F8934 24
 sharp0 writew 0xC07F8932 64
 sharp1 writew 0xC07F8934 32
@@ -59,7 +58,4 @@ noise4 writel 0xC05129C4 0xE6F06016
 noise4 writel 0xC05129C0 0xE2866C08
 end writeb 0xC07F8771 3
 end writeb 0xC07F8928 3
-base d:\h3b\stock.ash
-base savebin d:\h3b\new 0xC0A8C980 l 0x15680
-base savebin d:\h3b\newh 0xC0AA6480 l 0x4480
-md5 66b493b3eda865707c6f27241333e7f6
+md5 9ad6889f2fcdc3726f61d07ad17a1588

@@ -30,7 +30,7 @@ small, p { text-wrap: pretty; }
 svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* frame */
-#app { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#app { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; --bar: 44px; --high: min(calc(100vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 450px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); }
 .page { overflow-y: auto; overscroll-behavior: contain; }
 #tabs { display: flex; border-top: 1px solid var(--line); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #tabs button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 4px; height: 58px; font-size: .75rem; line-height: 1.3; color: var(--quiet); }
@@ -40,16 +40,18 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 
 /* the shooting page, from top to bottom: what the camera has left, the picture, the mode, its settings, the shutter */
 #shoot:not([hidden]) { display: flex; flex-direction: column; min-height: 100%; overflow: hidden auto; scrollbar-width: none; }
-#top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; min-height: 44px; padding: env(safe-area-inset-top) 14px 0; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+#top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; height: calc(var(--bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 14px 0; font-size: .9375rem; font-variant-numeric: tabular-nums; }
 #top b { font-weight: 600; }
 #top > :first-child { display: flex; align-items: center; gap: 7px; }
 #top > :last-child { text-align: right; color: var(--quiet); }
 .bat { width: 27px; height: 14px; flex: none; }
 .empty .bat { animation: blink 1s steps(2, jump-none) infinite; }
-#view { flex: none; position: relative; container-type: size; width: 100%; height: min(calc(100vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 450px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); overflow: hidden; color: #dfe1e4; }
-#view > :is(video, img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#view { flex: none; position: relative; container-type: size; width: 100%; height: var(--high); overflow: hidden; color: #dfe1e4; }
+.glass, .glass body { background: transparent; }      /* the phone shows the live picture below this page */
+#view > :is(video, img, canvas, .hole) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #viewtext { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 14px 32px; font-size: .9375rem; color: var(--quiet); }
 #viewtext:empty { display: none; }
+#sight { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
 #lines { position: absolute; inset: 0; margin: auto; width: min(100cqw, 100cqh * var(--shape, 1.3333)); aspect-ratio: var(--shape, 1.3333); pointer-events: none; opacity: .5;
   background: linear-gradient(90deg, transparent calc(100% / 3 - .5px), #fff 0 calc(100% / 3 + .5px), transparent 0 calc(200% / 3 - .5px), #fff 0 calc(200% / 3 + .5px), transparent 0), linear-gradient(transparent calc(100% / 3 - .5px), #fff 0 calc(100% / 3 + .5px), transparent 0 calc(200% / 3 - .5px), #fff 0 calc(200% / 3 + .5px), transparent 0); }
 #view { --aside: max(0px, (100cqw - 100cqh * var(--shape, 1.3333)) / 2); --above: max(0px, (100cqh - 100cqw / var(--shape, 1.3333)) / 2); }
@@ -61,6 +63,10 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .clock b { display: flex; align-items: center; gap: .24em; font-size: clamp(3rem, 30cqh, 7rem); line-height: 1.1; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
 .clock i { width: .25em; height: .25em; border-radius: 50%; background: var(--shutter); animation: blink 1s steps(2, jump-none) infinite; }
 @keyframes blink { to { opacity: .12; } }
+#run { position: absolute; left: 50%; top: calc(9px + var(--above)); translate: -50%; display: flex; align-items: center; gap: 7px; padding: 2px 11px; border-radius: 6px; background: rgb(0 0 0 / .62); color: #fff; font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+#run:empty { display: none; }
+#run i { width: 10px; height: 10px; border-radius: 50%; background: var(--shutter); animation: blink 1s steps(2, jump-none) infinite; }
+#run small { font-size: .8125rem; font-weight: 400; }
 #count { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff; font-size: 62cqh; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgb(0 0 0 / .8); }
 #count:empty { display: none; }
 #leave { position: absolute; left: calc(10px + var(--aside)); top: calc(10px + var(--above)); padding: 7px 12px; border-radius: 8px; background: rgb(0 0 0 / .7); color: #fff; font-size: .875rem; text-decoration: none; }
@@ -119,7 +125,33 @@ button.cell:active { background-color: var(--press); }
 .knob input.tint { --track: linear-gradient(90deg, #4fa35c, #9ba1a5 50%, #c659b4); }
 .applying { flex: none; display: flex; align-items: center; gap: 12px; padding: 0 14px; }
 .applying p { flex: 1; min-width: 0; font-size: .8125rem; line-height: 1.4; color: var(--quiet); }
-.applying .btn { min-height: 42px; padding: 0 16px; background-image: linear-gradient(90deg, rgb(120 124 128 / .55) var(--done, 0%), transparent 0); }
+.applying .how { flex: none; max-width: 48%; text-align: right; }
+.applying .bad { color: var(--red); }
+
+/* 調整: a ruler under a red line, and what it can move.  It takes all the room below the picture */
+#dial { z-index: 2; align-self: end; height: calc(100% - var(--bar) - env(safe-area-inset-top) - var(--high)); background: #000; container-type: size; animation: rise .2s cubic-bezier(.2, .8, .3, 1); }
+#shoot[hidden] ~ #dial { display: none; }
+.dialing :is(#modes, #middle, #fire) { visibility: hidden; }
+#dial > div { height: 100%; display: flex; flex-direction: column; justify-content: space-evenly; padding-bottom: env(safe-area-inset-bottom); }
+.number { flex: none; position: relative; text-align: center; font-weight: 600; line-height: 1.35; }
+.number b { display: block; font-size: clamp(2.125rem, 14cqh, 3.375rem); line-height: 1.08; color: var(--red); font-variant-numeric: tabular-nums; }
+.number button { position: absolute; inset: 0 8px 0 auto; width: 60px; }
+.number button, .items button { display: grid; align-content: center; justify-items: center; gap: 5px; font-size: .75rem; font-weight: 400; line-height: 1.3; color: var(--quiet); border-radius: 8px; }
+.scale { flex: 0 1 clamp(40px, 17cqh, 84px); min-height: 36px; position: relative; }
+.scale canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.scale canvas:active { cursor: grabbing; }
+.scale input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.scale input:focus-visible + canvas { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 6px; }
+.why { flex: none; min-height: 1.4em; font-size: .8125rem; line-height: 1.4; text-align: center; color: var(--quiet); }
+.items { flex: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: clamp(42px, 15cqh, 74px); padding: 0 8px; }
+.items .moved { color: var(--ink); }
+.items [aria-checked=true] { color: var(--red); }
+:is(.number, .items) button:active { background: var(--panel); }
+.under { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 14px 0 6px; }
+.under button { white-space: nowrap; }
+.under button:not(.btn) { min-height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 2px; border-radius: 8px; }
+.under button:not(.btn):active { background: var(--panel); }
+.under .btn { min-height: 42px; padding: 0 16px; }
 
 #fire { flex: none; min-height: 104px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 6px 14px 12px; }
 #shutter { width: 84px; height: 84px; border-radius: 50%; border: 4px solid #fff; padding: 4px; display: block; transition: transform .12s ease-out; }
@@ -168,7 +200,9 @@ button.item:active { background: var(--panel); }
 /* album */
 #album:not([hidden]) { display: flex; flex-direction: column; }
 #album .sheetpad { flex: 1 0 auto; width: 100%; }
-#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 3px; margin: 0 -16px; }
+#grid h3 { margin: 20px 0 8px; }
+#grid h3 small { display: block; font-weight: 400; color: var(--quiet); font-size: .875rem; line-height: 1.45; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(108px, calc((100% - 6px) / 3)), 1fr)); gap: 3px; margin: 0 -16px; }
 .shot { position: relative; aspect-ratio: 4 / 3; background: var(--panel); overflow: hidden; }
 .shot img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .14s ease-out; }
 .shot span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 7px 4px; font-size: .75rem; line-height: 1.3; color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / .7)); display: flex; justify-content: space-between; align-items: end; }
@@ -176,6 +210,17 @@ button.item:active { background: var(--panel); }
 .shot span svg { width: 17px; height: 17px; display: block; }
 .shot:active img { opacity: .75; }
 .blank { padding: 48px 12px; text-align: center; color: var(--quiet); }
+#folder { width: 100%; display: flex; align-items: center; gap: 16px; margin-top: 18px; padding: 10px 0 6px; }
+#folder:active { background: var(--panel); }
+#folder:disabled { opacity: .4; }
+#folder span { flex: 1; font-weight: 600; }
+#folder small { display: block; font-weight: 400; color: var(--quiet); font-size: .875rem; line-height: 1.45; }
+#folder > svg { color: var(--quiet); }
+.pile { position: relative; flex: none; width: 88px; aspect-ratio: 4 / 3; background: var(--panel); }      /* more of them lie below */
+.pile::before, .pile::after { content: ""; position: absolute; height: 2px; background: var(--edge); inset: -4px 6px auto; }
+.pile::after { inset: -8px 13px auto; }
+.pile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#album.inside .back { display: grid; }
 .shot[aria-pressed]::before { content: ""; position: absolute; left: 7px; top: 7px; width: 24px; height: 24px; border-radius: 6px; border: 2px solid #fff; background: rgb(0 0 0 / .35); box-sizing: border-box; z-index: 1; }
 .shot[aria-pressed=true]::before { border-color: var(--red); background: var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E"); }
 .shot[aria-pressed=true] img { transform: scale(.86); border-radius: 6px; }
@@ -257,13 +302,13 @@ dialog::backdrop { background: rgb(0 0 0 / .66); }
   .chip[aria-pressed=true]:hover { box-shadow: inset 0 0 0 2px var(--red); }
   .btn.main:hover { box-shadow: none; filter: brightness(.9); }
 }
-@media (max-height: 680px) and (max-width: 899px) and (orientation: portrait) { #top { min-height: 38px; } #modes button { height: 42px; } #fire { min-height: 90px; padding-bottom: 8px; } #shutter { width: 74px; height: 74px; } #tabs button { height: 52px; } #view { height: min(calc(100vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 420px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); } }
+@media (max-height: 680px) and (max-width: 899px) and (orientation: portrait) { #app { --bar: 38px; --high: min(calc(100vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 420px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); } #modes button { height: 42px; } #fire { min-height: 90px; padding-bottom: 8px; } #shutter { width: 74px; height: 74px; } #tabs button { height: 52px; } }
 /* a window on the PC: the camera on the left, everything else next to it */
 @media (min-width: 900px) and (min-height: 561px) {
-  #app { grid-template: minmax(0, 1fr) / minmax(420px, 44%) minmax(0, 1fr); }
+  #app { grid-template: minmax(0, 1fr) / minmax(420px, 44%) minmax(0, 1fr); --high: min(calc(44vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 392px))); }
   #left { grid-column: 1; border-right: 1px solid var(--line); min-height: 0; display: grid; }
+  #left > * { grid-area: 1 / 1; }
   #right { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; }
-  #view { height: min(calc(44vw / var(--shape, 1.3333)), max(150px, calc(100dvh - 392px))); }
   #tabs { order: -1; border-top: 0; border-bottom: 1px solid var(--line); justify-content: center; }
   #tabs button { flex: none; width: 108px; }
   .head .back { display: none; }
@@ -274,17 +319,22 @@ dialog::backdrop { background: rgb(0 0 0 / .66); }
 @media (max-width: 899px), (max-height: 560px) {
   #left, #right { display: contents; }
   #left > *, #right > .page { grid-row: 1; grid-column: 1; }
-  #tabs { grid-row: 2; }
+  #tabs { grid-row: 2; grid-column: 1; }
+  #left > #dial { grid-row: 1 / 3; }
+  .dialing:has(#shoot:not([hidden])) #tabs { visibility: hidden; }
 }
 /* a phone held sideways: the picture on the left, everything else in one column next to it */
 @media (orientation: landscape) and (max-height: 560px) {
-  #app { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); }
+  #app { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); --bar: 34px; }
   #tabs { grid-area: 1 / 1; flex-direction: column; justify-content: center; border: 0; border-right: 1px solid var(--line); padding: 0 0 0 env(safe-area-inset-left); }
   #tabs button { flex: none; width: 62px; height: 66px; }
-  #left > *, #right > .page { grid-area: 1 / 2; }
+  #left > *, #right > .page, #left > #dial { grid-area: 1 / 2; }
+  .dialing:has(#shoot:not([hidden])) #tabs { visibility: visible; }
+  #dial { justify-self: end; width: calc(min(300px, (100% - env(safe-area-inset-right)) * .38) + env(safe-area-inset-right)); height: calc(100% - var(--bar)); padding-right: env(safe-area-inset-right); animation-name: slide; }
+  .number button { width: 48px; } .items svg { width: 20px; height: 20px; } .items button { gap: 2px; font-size: .6875rem; } .under { padding: 0 10px 0 2px; } .under .btn { min-height: 38px; padding: 0 12px; font-size: .875rem; } .under button:not(.btn) { min-height: 38px; padding: 0 5px; font-size: .875rem; }
   #shoot:not([hidden]) { display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 38%); min-height: 0; height: 100%; padding-right: env(safe-area-inset-right); }
   #view { grid-area: 1 / 1 / -1 / 2; height: 100%; }
-  #top { grid-area: 1 / 2; min-height: 34px; padding: 4px 12px 0; font-size: .8125rem; }
+  #top { grid-area: 1 / 2; padding: 4px 12px 0; font-size: .8125rem; }
   #modes { grid-area: 2 / 2; padding: 0 6px; }
   #modes button { height: 36px; font-size: .9375rem; }
   #modes button[aria-pressed=true]::after { bottom: 1px; }
@@ -293,7 +343,7 @@ dialog::backdrop { background: rgb(0 0 0 / .66); }
   .cell b { font-size: 1.625rem; }
   #keys { flex-basis: 50px; padding: 0 4px; }
   .strip { padding: 5px 12px; } .strip canvas { height: 46px; } .strip button { font-size: .75rem; line-height: 1.5; }
-  .knob, .applying { padding: 0 10px; } .knob button, .knob input { min-height: 38px; height: 38px; } .applying .btn { min-height: 36px; padding: 0 12px; font-size: .875rem; }
+  .knob, .applying { padding: 0 10px; } .knob button, .knob input { min-height: 38px; height: 38px; }
   #fire { grid-area: 4 / 2; min-height: 0; padding: 2px 10px 8px; }
   #shutter { width: min(72px, 21dvh); height: min(72px, 21dvh); }
   #last, #tint { width: 52px; height: 52px; }
@@ -307,7 +357,7 @@ dialog::backdrop { background: rgb(0 0 0 / .66); }
   #media .tools .btn { width: 100%; padding: 0 8px; }
 }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; } .clock i, .wait b, .wait svg, .empty .bat { animation: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; } :is(.clock, #run) i, .wait b, .wait svg, .empty .bat { animation: none; } }
 </style>
 </head>
 <body>
@@ -315,14 +365,15 @@ dialog::backdrop { background: rgb(0 0 0 / .66); }
   <div id="left">
     <main id="shoot" class="page">
       <header id="top"></header>
-      <section id="view" aria-label="即時畫面"><i id="lines" hidden></i><div id="viewtext"></div><div id="tags"></div><div id="count" aria-live="assertive"></div></section>
+      <section id="view" aria-label="即時畫面"><i id="lines" hidden></i><div id="viewtext"></div><div id="tags"></div><div id="run" role="timer"></div><div id="count" aria-live="assertive"></div></section>
       <section id="modes" aria-label="拍攝模式"></section>
       <section id="middle"><div id="usual"><div id="cells"></div><div id="keys"></div></div><div id="tones" class="away" aria-label="濾鏡和調色"></div></section>
       <section id="fire"><button id="last" aria-label="相簿，最後拍的"></button><button id="shutter" aria-label="開始錄影" disabled><i></i></button><button id="tint" aria-pressed="false"></button></section>
     </main>
+    <section id="dial" hidden aria-label="調整"></section>
   </div>
   <div id="right">
-    <section id="album" class="page" hidden><div class="sheetpad"><div class="head"><button class="round back" id="leavealbum" aria-label="回到拍攝"></button><h2>相簿</h2><button class="btn small" id="pick" hidden></button><button class="round" id="reload" aria-label="重新讀取"></button></div><div class="chips" id="filter"></div><p id="albumtext" class="blank"></p><div id="grid" style="margin-top:14px"></div></div><div id="bulk" class="foot" hidden></div><div id="saving" class="foot" role="status" hidden></div></section>
+    <section id="album" class="page" hidden><div class="sheetpad"><div class="head"><button class="round back" id="leavealbum" aria-label="回到拍攝"></button><h2>相簿</h2><button class="btn small" id="pick" hidden></button><button class="round" id="reload" aria-label="重新讀取"></button></div><div class="chips" id="filter"></div><button id="folder" hidden></button><p id="albumtext" class="blank"></p><div id="grid" style="margin-top:14px"></div></div><div id="bulk" class="foot" hidden></div><div id="saving" class="foot" role="status" hidden></div></section>
     <section id="cameras" class="page" hidden><div class="sheetpad" id="camlist"></div></section>
     <section id="settings" class="page" hidden><div class="sheetpad" id="setlist"></div></section>
     <section id="post" class="page" hidden><div class="sheetpad" id="postlist"></div></section>
@@ -381,9 +432,27 @@ const ICONS = {
   spot: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', flip: 'M8 4v16M4.5 16.5 8 20l3.5-3.5M16 20V4M12.5 7.5 16 4l3.5 3.5',
   dots: 'M5 12.9a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8zM12 12.9a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8zM19 12.9a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8z', open: 'M6.5 9.5l5.5 5.5 5.5-5.5', plus: 'M12 5v14M5 12h14',
   later: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.5 2M9.5 2.5h5M18.5 5.5l1.5 1.5', back: 'M14.5 5l-7 7 7 7', next: 'M9.5 5l7 7-7 7', check: 'M5 12.5l4.5 4.5L19 7.5', share: 'M12 15V4M7.5 8 12 3.5 16.5 8M5 13v6.5h14V13', play: 'M7 4.5v15l12-7.5z',
+  undo: 'M8.5 4.5 4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9',
   again: 'M20 11a8 8 0 1 0-1.8 6M20 5v6h-6', close: 'M6 6l12 12M18 6 6 18', down: 'M12 4v11M7 10.5l5 5 5-5M5 20h14', bin: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+
+/* what can be moved in a look */
+const SIGNS = {
+  strength: '<path d="M5.4 18.6a9 9 0 1 1 13.2 0M12 13.5l3.6-4.6"/>',
+  bright: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5l1.4 1.4M17.1 17.1l1.4 1.4M5.5 18.5l1.4-1.4M17.1 6.9l1.4-1.4"/>',
+  contrast: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+  light: '<path d="M3 17.5h18M7.5 17.5a4.5 4.5 0 0 1 9 0M12 7v2.4M4.9 10.4l1.7 1.7M19.1 10.4l-1.7 1.7"/>',
+  dark: '<path d="M19.8 14.2A8.2 8.2 0 1 1 9.8 4.2a6.5 6.5 0 0 0 10 10z"/>',
+  fade: '<path d="M4 4v16h16M4 15c5 0 6-1.5 8-5s4-5 8-5"/>',
+  colour: '<path d="M12 3.5c3.7 4.2 6.2 7.3 6.2 10.7a6.2 6.2 0 0 1-12.4 0c0-3.4 2.5-6.5 6.2-10.7z"/><path d="M5.9 14.5h12.2a6.2 6.2 0 0 1-12.2 0z" fill="currentColor"/>',
+  warm: '<path d="M14.7 13.5V5.7a2.7 2.7 0 0 0-5.4 0v7.8a4.6 4.6 0 1 0 5.4 0zM12 9.5v7"/><circle cx="12" cy="17.2" r="1.3" fill="currentColor"/>',
+  tint: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.5 0 2.1-.9 2.1-1.9 0-1.3-1.2-1.6-1.2-2.8 0-1 .8-1.7 1.9-1.7h2.2a3.5 3.5 0 0 0 3.5-3.6c0-4-3.8-7-8.5-7z"/><path d="M7.8 12.6h.01M9.3 8.3h.01M14.3 7.9h.01" stroke-width="2.6"/>',
+  sharp: '<path d="M12 4.5l8.5 15h-17z"/>',
+  noise: '<path d="M5.5 6h.01M5.5 12h.01M5.5 18h.01" stroke-width="3.6"/><path d="M12 6h.01M12 12h.01M12 18h.01" stroke-width="2.5"/><path d="M18.5 6h.01M18.5 12h.01M18.5 18h.01" stroke-width="1.5"/>',
+  lift: '<path d="M9.2 17.2h5.6M10.2 20.5h3.6M12 3.5a6 6 0 0 0-3.7 10.7c.6.5.9 1.1.9 1.9v1.1h5.6v-1.1c0-.8.3-1.4.9-1.9A6 6 0 0 0 12 3.5z"/>',
+};
+const sign = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${SIGNS[n]}</svg>`;
 
 /* the three at the bottom of the page; black is cut out */
 const GLYPHS = {
@@ -437,10 +506,12 @@ const START = '/gp/gpExec?p=../../../../bin/sh&a=%22/tmp/fuse_d/app/start.sh%22&
 const QUERY = new URLSearchParams(location.search), DEMO = location.protocol === 'file:' || QUERY.has('demo');
 const PHONE = QUERY.has('phone') && !DEMO;      /* inside the Android app, which finds the camera and talks to it by itself */
 const app = (what, how) => get('/~/' + what, 10000, { as: how || 'json' });
+let helping = Promise.resolve();      /* until the program on the card answers */
 let link = null, cam = null, password = store.get('pw') || '', misses = 0, tail = Promise.resolve();
 
 async function get(url, ms, how) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 8000);
+  if (how && how.quit) how.quit.push(() => c.abort());
   try {
     const r = await fetch(url, { signal: c.signal, cache: 'no-store', ...how && how.init });
     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -467,7 +538,7 @@ async function keepDiary() {
   let lines = diary.slice(told), end = diary.length;
   if (PHONE) { const [n, ...more] = (await app('log?' + told, 'text')).split('\n'); lines = more; end = +n; }
   let text = lines.join('\n').slice(-5000);
-  for (; text; text = text.slice(400)) await ask('log=' + encodeURIComponent(text.slice(0, 400)).replace(/[!~*'()]/g, c => hex(c.charCodeAt(0))), 8000);
+  for (; text; text = text.slice(400)) await order('log=' + encodeURIComponent(text.slice(0, 400)).replace(/[!~*'()]/g, c => hex(c.charCodeAt(0))), 8000);
   told = end;
 }
 /* one question at a time: the camera's radio is slow and answers in order */
@@ -477,17 +548,33 @@ function ask(what, ms) {
   tail = p.catch(() => { });
   return p;
 }
+/* for the program on the camera's card, which says ok.  After a new start it knows us no longer, or it is not there and the camera's own answers something else */
+async function order(what, ms, how = ask) {
+  const r = await how(what, ms).catch(e => { if (e.message !== 'HTTP 403') throw e; return []; });
+  if (r[0] !== 111) { anew = true; throw new Error('HTTP 403'); }
+}
 const hex = n => '%' + (n & 255).toString(16).padStart(2, '0');
 const text = s => { const b = new TextEncoder().encode(s); return hex(b.length) + [...b].map(hex).join(''); };
 const send = (cc, v) => ask('camera/' + cc + (v === undefined ? '' : '=' + (typeof v === 'number' ? hex(v) : v)));
 
-let began = 0;      /* when the recording started, by this clock */
+let began = 0, photos0 = 0, heard = 0, answered = 0, anew = false;      /* when the recording started, by this clock (-1: nobody can say), and the photos on the card before it.  heard: the last status.  answered: when that was last written down.  anew: the camera was started again without us */
+/* While it films the camera says for how long.  In a time-lapse the same number is another one, the seconds until the next picture, so there this page counts
+   by itself.  It keeps the start for when it is opened again meanwhile: the photos taken since then tell whether this is still the same time-lapse */
+function lapse(s) {
+  if (cam && !cam.rec && Date.now() - heard < 9000) return store.set('lapse', JSON.stringify([began, photos0] = [Date.now(), cam.photos]));
+  const [then, n] = JSON.parse(store.get('lapse') || '[0,0]'), due = (Date.now() - then) / 1000 / (s.every || .5) + 1;
+  [began, photos0] = then && Math.abs(s.photos - n - due) < 3 + due / 10 ? [then, n] : [-1, s.photos];
+}
 async function look() {
   const s = parse(await ask('camera/sx', 5000));
   if (!s) throw new Error('no status');
   const told = s.time[0] * 3600 + s.time[1] * 60 + s.time[2], at = Date.now() - told * 1000;
-  if (!s.rec) began = 0; else if (!began || told && Math.abs(at - began) > 1500) began = at;
-  cam = s; misses = 0;
+  if (!s.rec) began = 0;
+  else if (s.mode === 3) { if (!began || Date.now() - heard > 9000) lapse(s); }
+  else if (!began || told && Math.abs(at - began) > 1500) began = at;
+  if (cam && cam.linux && !s.linux) anew = true;      /* its Linux comes up last and stays until the next start */
+  cam = s; misses = 0; heard = Date.now();
+  if (boot() && Date.now() - answered > 5000) store.set('seen', JSON.stringify([boot(), answered = Date.now()]));
   document.body.classList.remove('mute');
   draw();
   return s;
@@ -540,12 +627,15 @@ async function setVideo({ vv, fs, fov }) {
   } finally { settle(show); }
 }
 
-let connecting = false, alone = false;
+let connecting = false, alone = false, former = '[]';      /* former: the start of the camera that was heard last, and when */
 async function connect(how, quiet) {      /* how: 'new' asks which camera if none is known yet, 'other' asks in any case */
   if (connecting) return false;
   connecting = true;
   alone = resting = false;
   if (!cam) { blank(); say('正在找相機…'); }
+  stock = fine = next = null;
+  clearTimeout(keeping);
+  former = store.get('seen') || '[]';
   try {
     if (DEMO) link = demo.hello();
     else if (PHONE) {
@@ -560,6 +650,7 @@ async function connect(how, quiet) {      /* how: 'new' asks which camera if non
       if (p.length > 2) { password = new TextDecoder().decode(p.slice(2, 2 + p[1])); store.set('pw', password); }
     }
     await look();
+    anew = false;
     if ($('#lost').open) $('#lost').close();
     $('#shutter').disabled = false;
     drawTabs();
@@ -567,9 +658,10 @@ async function connect(how, quiet) {      /* how: 'new' asks which camera if non
     drawCameras();
     if (!$('#album').hidden) readAlbum(true);
     clock();
+    helping = PHONE || link.pc && !link.boot ? helper() : Promise.resolve();
     preview();
-    note(`connected: camera ${cam.bat} bars, ${cam.power}%, mode ${cam.mode}, ${cam.vv}/${cam.fs}/${cam.fov}, ${navigator.userAgent}`);
-    (PHONE ? helper() : Promise.resolve()).then(about).then(dress);
+    note(`connected: app ${VERSION}, camera ${cam.bat} bars, ${cam.power}%, mode ${cam.mode}, ${cam.vv}/${cam.fs}/${cam.fov}, ${navigator.userAgent}`);
+    helping.then(() => { if (!$('#album').hidden) readAlbum(); }).then(about).then(greet);
     newest(DEMO ? 0 : 2500);
     if (PHONE && !eager && store.get('hint') !== 'keys') { store.set('hint', 'keys'); toast('手機的音量鍵也可以當快門'); }
     atOnce();
@@ -592,10 +684,26 @@ async function rouse() {      /* the camera's Wi-Fi part answers even while the 
 }
 const awake = async () => { try { return (await ask('bacpac/se', 4000))[9] === 1; } catch { return false; } };
 const near = () => get(`http://${location.hostname}/bacpac/cv`, 2500, { init: { mode: 'no-cors' } }).then(() => true, e => e.message === 'HTTP 0');
-async function helper() {      /* picture profiles and the long timer need the files on the camera's card */
+async function helper() {      /* the live picture, the looks, the picture profiles and the long timer need the program on the camera's card */
   for (let i = 0; i < 40 && cam && !cam.linux; i++) await wait(1000);
-  try { await insist(() => get(START, 15000)); const h = await insist(() => get(API, 10000, { as: 'json' })); if (h.h3b && link) Object.assign(link, h); } catch (e) { note(`helper: ${e.message}`); }
-  if (player && another()) preview();
+  try {
+    if (PHONE) { await insist(() => get('/videos/app/start.sh', 6000)); await insist(() => get(START, 15000)); }      /* without it the camera's own list program would answer, after a long time */
+    const h = await insist(() => get(API, 10000, { as: 'json' }));
+    if (h.h3b && link) Object.assign(link, h);
+  } catch (e) { note(`helper: ${e.message}`); }
+}
+async function greet() {      /* how did the last start end?  And the colours that were chosen last */
+  if (!link || DEMO) return;
+  const [before, at] = JSON.parse(former), now = boot(), ago = Date.now() - at, fell = !!before && !!now && before !== now && ago < 90000;      /* nobody has switched it off from here */
+  note(`card ${link.card || '-'}, program ${link.h3b}, view ${link.view}, look ${link.live || '-'}, kept ${link.look || '-'}, base ${link.base}${fell ? `, started anew ${Math.round(ago / 1000)} s after it was last heard` : ''}`);
+  keepDiary().catch(() => { });
+  if (fell) {
+    const all = [...JSON.parse(store.get('falls') || '[]').filter(t => Date.now() - t < 900000), Date.now()];
+    store.set('falls', JSON.stringify(all));
+    if (all.length > 1 && chosen() !== '0') { store.set('view', '0'); store.set('falls', '[]'); down = 0; fit(); toast('相機連續兩次自己重新開機。即時畫面先換回原廠設定，之後可以在設定裡改回來'); }
+  }
+  if (link.key && link.h3b !== PROGRAM) toast(link.h3b < PROGRAM ? OLD : NEWER);
+  attire();
 }
 async function clock() {
   if (cam.rec) return;
@@ -606,9 +714,11 @@ async function clock() {
 /* on and off.  A web page can only call out to the camera's Wi-Fi part, it does not get to hear the answer */
 const shout = (cc, v) => PHONE || DEMO || link && link.pc ? ask(`bacpac/${cc}=${hex(v)}`, 5000)
   : get(`http://${location.hostname}/bacpac/${cc}?t=${encodeURIComponent(password)}&p=${hex(v)}`, 5000, { init: { mode: 'no-cors' } }).catch(e => { if (e.message !== 'HTTP 0') throw e; });
+let rebooting = false;      /* it goes off and on again because of us */
+const AGAIN = ['相機重新開機中', '大約半分鐘，好了會自己接上。'];
 function waking() {
-  const text = '正在叫醒相機，大約 10 秒…';
-  if (link && link.pc) toast(text); else if ($('#lost').open) card('叫醒相機', busy(text)); else say(text);
+  const text = rebooting ? AGAIN[1] : '正在叫醒相機，大約 10 秒…';
+  if (link && link.pc) { if (!rebooting) toast(text); } else if ($('#lost').open) card(rebooting ? AGAIN[0] : '叫醒相機', busy(text)); else say(text);
 }
 async function wake() {
   if (PHONE) return connect();
@@ -618,7 +728,9 @@ async function wake() {
   lost();
 }
 async function sleepCamera(radio) {      /* radio: its Wi-Fi goes off too, after that only the button on the camera helps */
-  toast(radio ? '關閉相機和 Wi‑Fi…' : '關機中…');
+  toast(radio ? '關閉相機和 Wi‑Fi…' : rebooting ? '重新開機…' : '關機中…');
+  store.set('seen', '');
+  answered = Date.now() + 20000;
   try {
     if (cam && cam.rec) { await send('SH', 0); await until(s => !s.rec, 8000); }
     if (cam) await shout('PW', 0);
@@ -661,6 +773,7 @@ function lost(why = '') {
   hold();
   resting = !!SHUT[why];
   const look = el('a', { class: 'btn', href: PHONE ? '?phone&demo' : '?demo' }, '先看示範');
+  if (rebooting && why === 'camera') return card(AGAIN[0], busy(AGAIN[1]));
   if (SHUT[why]) return card(SHUT[why][0], el('p', {}, SHUT[why][1]), why === 'all' ? SIDE() : null, btns(why === 'all' ? button('重新連接', connect, 'main') : button('叫醒相機', wake, 'main'), why === 'all' ? null : button('收工', () => sleepCamera(true))));
   if (why === 'mute') return card('相機沒有回應', el('p', {}, '手機已經連上相機的 Wi‑Fi，但相機沒有回答。看一下相機是不是當住了：按住電源鍵 10 秒可以強制關機。'), btns(button('再試一次', connect, 'main'), button('換一台相機', () => connect('other'))));
   if (why === 'helper') return card('相機有回應，但 App 的小幫手沒有啟動', el('p', {}, '請確認記憶卡裡有完整的 app 資料夾（index.html、api.sh、start.sh），再重新打開這個網頁。'), btns(button('再試一次', connect, 'main'), look));
@@ -672,10 +785,10 @@ const SIDE = () => el('div', { class: 'side', html: `<svg viewBox="0 0 250 152" 
 $('#lost').oncancel = e => e.preventDefault();
 function without(why) {      /* the PC program has plenty to do without the camera */
   alone = true;
-  const asleep = why === 'camera' || why === 'slept';
-  stopPreview(SHUT[why] ? SHUT[why][0] : '還沒連到相機');
-  fill($('#usual'), el('div', { class: 'offline' }, el('p', {}, why && SHUT[why] ? SHUT[why][1] : '打開相機的 Wi‑Fi，把電腦連到 GoPro 開頭的網路，再按連接。後製不需要相機。'),
-    asleep ? btns(button('叫醒相機', wake, 'main'), button('收工', () => sleepCamera(true))) : btns(button('連接相機', connect, 'main'))));
+  const asleep = why === 'camera' || why === 'slept', soon = rebooting && why === 'camera';
+  stopPreview(soon ? AGAIN[0] + '…' : SHUT[why] ? SHUT[why][0] : '還沒連到相機');
+  fill($('#usual'), el('div', { class: 'offline' }, soon ? el('p', {}, AGAIN[1]) : el('p', {}, why && SHUT[why] ? SHUT[why][1] : '打開相機的 Wi‑Fi，把電腦連到 GoPro 開頭的網路，再按連接。後製不需要相機。'),
+    soon ? null : asleep ? btns(button('叫醒相機', wake, 'main'), button('收工', () => sleepCamera(true))) : btns(button('連接相機', connect, 'main'))));
   drawTabs();
   drawSettings();
   if (side === 'album') go(why ? tab : 'post');
@@ -697,6 +810,7 @@ function guide(s) {
   guided = s.step;
   const name = s.ssid || 'GoPro 開頭的網路', look = el('a', { class: 'btn', href: '?phone&demo' }, '先看示範'), other = s.ssid ? button('換一台相機', () => connect('other')) : null;
   const working = { checking: '正在找相機…', joining: `正在連到 ${name}…`, asking: '在跳出的視窗選 GoPro 開頭的網路' }[s.step];
+  if (working && rebooting) return card(AGAIN[0], busy(AGAIN[1]));
   if (working) return $('#lost').open ? card('連接相機', busy(working), btns(button('取消', () => app('leave')))) : say(working);
   const input = (value, name) => el('input', { type: 'text', value: value || '', autocapitalize: 'none', autocorrect: 'off', autocomplete: 'off', enterkeyhint: 'go', 'aria-label': name });
   const call = input(s.ssid, '相機的 Wi‑Fi 名稱'), key = input(s.pass, '相機的 Wi‑Fi 密碼');
@@ -730,15 +844,17 @@ async function loop() {
     if (!link) continue;
     hold();
     if (Date.now() - kept > 60000) { kept = Date.now(); keepDiary().catch(() => { }); }
-    try { await look(); }
-    catch (e) {
+    try {
+      await look();
+      if (anew) { note('the camera was started again'); stopPreview('相機重新開機了，正在重新連線…'); await connect(); }
+    } catch (e) {
       why = e.message;
       document.body.classList.toggle('mute', ++misses > 1);
       const gone = PHONE && (await app('state').catch(() => ({}))).step === 'lost';
       if (misses < 3 && !gone) continue;
       note(`gone: ${why}`);
       misses = 0;
-      if (PHONE && why === 'HTTP 410' && !await awake()) { lost('slept'); continue; }
+      if (PHONE && why === 'HTTP 410' && !await awake()) { store.set('seen', ''); lost('slept'); continue; }      /* somebody has switched it off */
       stopPreview('連線中斷，重新連線中…');
       await connect();
     }
@@ -753,33 +869,283 @@ function hold() {      /* tells the Android app when the screen must stay on (fi
 }
 
 /* ---------- live picture ---------- */
-/* The camera writes its picture as little transport-stream files of four or eight pictures each.  They are taken apart
-   here, for the browser's decoder or repacked for its player: both are quicker than an HLS player. */
-function join(...parts) {
-  const b = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let o = 0;
-  for (const p of parts) { b.set(p, o); o += p.length; }
-  return b;
+/* The program on the card sends every picture by itself, as soon as the camera has coded it (firmware/src/live.c).  What takes that apart and shows it
+   stands in functions that need nothing from outside: a worker of its own runs them where the browser has one, so that nothing this page does can hold
+   up a picture */
+const kit = () => {
+  function join(...parts) {
+    const b = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let o = 0;
+    for (const p of parts) { b.set(p, o); o += p.length; }
+    return b;
+  }
+  const u16 = n => [n >> 8 & 255, n & 255], u32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255], nil = n => new Uint8Array(n);
+  function units(d) {      /* a picture -> its parts, without the marks between them */
+    const out = [];
+    for (let i = 0, from = -1; i <= d.length; i++) {
+      if (i < d.length && !(d[i] === 0 && d[i + 1] === 0 && d[i + 2] === 1)) continue;
+      if (from >= 0) { let end = i; while (end > from && d[end - 1] === 0) end--; if (end > from) out.push(d.subarray(from, end)); }
+      from = i + 3; i += 2;
+    }
+    return out;
+  }
+  function describe(sps) {      /* the stream's description of itself -> width, height, and the same description with one promise more */
+    const d = sps.filter((b, i) => !(b === 3 && sps[i - 1] === 0 && sps[i - 2] === 0));
+    let at = 32;
+    const bit = () => d[at >> 3] >> 7 - (at++ & 7) & 1, bits = n => { let v = 0; while (n--) v = v * 2 + bit(); return v; };
+    const ue = () => { let n = 0; while (!bit() && n < 32) n++; return 2 ** n - 1 + bits(n); }, se = () => { const v = ue(); return v & 1 ? (v + 1) / 2 : -v / 2; };
+    let chroma = 1;
+    ue();
+    if ([100, 110, 122, 244, 44, 83, 86, 118, 128].includes(d[1])) {
+      chroma = ue(); if (chroma === 3) bit(); ue(); ue(); bit();
+      if (bit()) for (let i = 0; i < (chroma === 3 ? 12 : 8); i++) if (bit()) for (let k = 0, last = 8, next = 8; k < (i < 6 ? 16 : 64); k++) { if (next) next = (last + se() + 256) % 256; last = next || last; }
+    }
+    ue();
+    const order = ue();
+    if (order === 0) ue(); else if (order === 1) { bit(); se(); se(); for (let n = ue(); n--;) se(); }
+    const refs = ue();
+    bit();
+    const w = (ue() + 1) * 16, h = ue() + 1, whole = bit();
+    if (!whole) bit();
+    bit();
+    const cut = bit() ? [ue(), ue(), ue(), ue()] : [0, 0, 0, 0], y = 2 - whole, out = { w: w - 2 * (cut[0] + cut[1]), h: h * 16 * y - 2 * y * (cut[2] + cut[3]), sps };
+    /* "no picture has to wait for a later one": the camera never makes such pictures but does not say so, and a decoder then keeps one back to be sure */
+    if (!bit()) return out;
+    if (bit() && bits(8) === 255) bits(32);
+    if (bit()) bit();
+    if (bit()) { bits(4); if (bit()) bits(24); }
+    if (bit()) { ue(); ue(); }
+    if (bit()) { bits(32); bits(33); }
+    const hrd = () => { if (!bit()) return false; for (let n = ue() + 1, _ = bits(8); n--;) { ue(); ue(); bit(); } bits(20); return true; };
+    if ([hrd(), hrd()].includes(true)) bit();
+    bit();
+    const told = bit(), golomb = n => { const b = (n + 1).toString(2); return '0'.repeat(b.length - 1) + b; };
+    if (told) { bit(); ue(); ue(); ue(); ue(); }
+    if (at > d.length * 8) return out;
+    let text = '';
+    for (let i = 0, end = told ? at : at - 1; i < end; i++) text += d[i >> 3] >> 7 - (i & 7) & 1;
+    text += (told ? '' : '11' + golomb(2) + golomb(1) + golomb(16) + golomb(16)) + golomb(0) + golomb(refs) + '1';
+    const plain = text.padEnd(Math.ceil(text.length / 8) * 8, '0').match(/.{8}/g).map(b => parseInt(b, 2)), safe = [];
+    for (const b of plain) { if (b < 4 && !safe.at(-1) && !safe.at(-2) && safe.length > 1) safe.push(3); safe.push(b); }
+    out.sps = Uint8Array.from(safe);
+    return out;
+  }
+  const avcC = (sps, pps) => join([1, sps[1], sps[2], sps[3], 255, 225], u16(sps.length), sps, [1], u16(pps.length), pps);
+  const packed = nal => join(...nal.flatMap(b => [u32(b.length), b]));
+  function opener() {      /* the parts of one picture after the other -> what: the stream's description, when it is new.  shot: the picture as a decoder wants it */
+    let sps = null;
+    return (nal, t) => {
+      const kind = b => b[0] & 31, a = nal.find(b => kind(b) === 7), b = nal.find(b => kind(b) === 8), film = nal.filter(b => [1, 5].includes(kind(b))), out = {};
+      if (a && b && String(a) !== String(sps)) {
+        sps = a.slice();
+        out.what = { ...describe(sps), pps: b.slice(), codec: 'avc1.' + [...sps.slice(1, 4)].map(x => x.toString(16).padStart(2, '0')).join('') };
+      }
+      if (film.length && sps && t !== null) out.shot = { t, nal: film, key: film.some(b => kind(b) === 5) };
+      return out;
+    };
+  }
+  function slicer() {      /* bytes as they come -> the records in them.  Each has a head of 24 bytes that begins with H3 */
+    let b = nil(0);
+    return more => {
+      b = b.length ? join(b, more) : more;
+      const out = [];
+      let at = 0;
+      while (b.length - at >= 24) {
+        if (b[at] !== 72 || b[at + 1] !== 51) throw new Error('stream out of step');
+        const v = new DataView(b.buffer, b.byteOffset + at, 24), n = v.getUint32(4, true);
+        if (b.length - at < 24 + n) break;
+        out.push({ kind: b[at + 2], lost: b[at + 3], t: v.getUint32(8, true), data: b.subarray(at + 24, at + 24 + n) });
+        at += 24 + n;
+      }
+      b = b.subarray(at);
+      return out;
+    };
+  }
+  /* Takes the pictures from the camera until stop().  tell hears once a second how it goes, and why it has ended.  behind: how much later than the
+     quickest ones even the quickest pictures of the last three seconds were.  That is a jam on the way, single late ones do not count.  It is reckoned by
+     the time in the stream: the clock of the camera's Linux, which the records have too, loses time when the camera is busy */
+  function tap(url, hear, tell) {
+    const quit = new AbortController(), clock = () => performance.now(), open = opener(), cut = slicer(), facts = { came: 0, lost: 0, bytes: 0, behind: 0, said: '' };
+    let over = false, alive = clock(), before = null, time = 0, least = null, then = 0, low = [Infinity, Infinity, Infinity];
+    function end(why) {
+      if (over) return;
+      over = true;
+      clearInterval(beat);
+      quit.abort();
+      if (why) tell({ end: why });
+    }
+    const beat = setInterval(() => {
+      const quiet = clock() - alive;
+      if (quiet > 5000) return end(`quiet, ${facts.said || 'nothing said'}`);
+      if (quiet > 900) low[0] = quiet;
+      facts.behind = Math.round(Math.min(...low));
+      low = [Infinity, low[0], low[1]];
+      tell({ facts: { ...facts } });
+    }, 1000);
+    (async () => {
+      const r = await fetch(url, { signal: quit.signal, cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const from = r.body.getReader();
+      for (let x; !over && !(x = await from.read()).done;) for (const p of cut(x.value)) {
+        if (p.kind > 1) { if (p.kind === 2) facts.said = new TextDecoder().decode(p.data); continue; }
+        const now = alive = clock(), far = before === null ? 0 : p.t - before | 0;
+        before = p.t;
+        if (far > 0 && far < 90000) time += far / 90; else least = null;      /* begun anew, in another mode */
+        const off = now - time;
+        least = least === null ? off : Math.min(off, least + (now - then) * 1e-4);      /* two clocks never go alike */
+        then = now;
+        low[0] = Math.min(low[0], off - least);
+        facts.came++; facts.lost += p.lost; facts.bytes += p.data.length;
+        hear(open(units(p.data), p.t));
+      }
+      throw new Error('closed');
+    })().catch(e => end(e.message || e.name));
+    return { stop: () => end('') };
+  }
+  /* Decodes pictures and shows each when its turn comes: the time it has in the stream plus base.  base follows the pictures.  All but a few of a hundred
+     of the last three seconds' would have been in time; those that came later are not waited for.  A display has steps of its own: as long as one picture follows
+     the other a picture may come a little early or late, so that no step is without a new one.  Tried with what came to a real phone, 60 a
+     second on 120 steps: 44 ms after the quickest one could be, and a stumble in two and a half seconds.  With 95 of a hundred it was 33 ms, and one a second */
+  function screen(c, tell) {
+    const g = c.getContext('2d', { alpha: false }), clock = () => performance.now(), ready = [], came = new Map(), count = { shown: 0, late: 0, done: 0, ms: 0, step: 17, tick: 17 };
+    const next = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(f, 8);
+    let decoder = null, over = false, going = false, before = null, time = 0, base = null, seen = [], low = Infinity, size = '', heard = 0, last = 0, drawn = -1000, flowing = false;
+    function out(f) {
+      const now = clock(), off = now - f.timestamp / 1000, [sent, whole] = came.get(f.timestamp) || [];
+      came.delete(f.timestamp);
+      heard = now;
+      if (over) return f.close();
+      count.done++;
+      if (sent) count.ms += now - sent;
+      if (base === null) base = off;
+      if (off < low - 5) seen = [];      /* the way has become shorter */
+      seen.push([now, off]);
+      while (seen[0][0] < now - 3000) seen.shift();
+      const all = seen.map(x => x[1]).sort((a, b) => a - b), goal = all[Math.min(all.length - 1, Math.floor(all.length * (count.tick > 14 ? .96 : .98)))];
+      low = all[0];
+      base = goal < base - 80 ? goal : base + (goal > base ? Math.min(20, (goal - base) * .3) : Math.max(-.6, goal - base));
+      if (whole && count.step < 25 && now - drawn < 60) f.close();      /* kept so small that it is coarse; the one after it is fine again */
+      else ready.push(f);
+      while (ready.length > 40) ready.shift().close();      /* nobody looks */
+    }
+    function paint(at) {
+      if (over) return;
+      next(paint);
+      const moment = Math.abs(at - clock()) < 40 ? at : clock(), due = f => base + f.timestamp / 1000 - moment;
+      if (last) count.tick += (Math.min(34, Math.max(4, moment - last)) - count.tick) * .03;
+      last = moment;
+      let f = null;
+      while (ready.length && due(ready[0]) <= 4) {
+        if (f) {
+          if (flowing && due(f) > -count.tick - 5 && due(ready[0]) > -4) break;      /* the next one can be the next step's */
+          f.close(); count.late++;
+        }
+        f = ready.shift();
+      }
+      if (!f && flowing && ready.length && due(ready[0]) < count.tick - 3) f = ready.shift();
+      flowing = !!f;
+      if (!f) return;
+      const now = `${f.displayWidth}x${f.displayHeight}`, anew = now !== size;
+      if (anew) { size = now; c.width = f.displayWidth; c.height = f.displayHeight; }
+      g.drawImage(f, 0, 0);
+      f.close();
+      drawn = moment;
+      count.shown++;
+      if (anew) tell({ size: [c.width, c.height] });
+    }
+    next(paint);
+    return {
+      count,
+      what(d) {
+        if (decoder && decoder.state !== 'closed') decoder.close();
+        going = false;
+        came.clear();
+        decoder = new VideoDecoder({ output: out, error: e => tell({ end: 'decoder: ' + e.message }) });
+        decoder.configure({ codec: d.codec, codedWidth: d.w, codedHeight: d.h, description: avcC(d.sps, d.pps), optimizeForLatency: true });
+      },
+      show(shot) {
+        const far = before === null ? 0 : shot.t - before | 0;
+        before = shot.t;
+        if (far > 0 && far < 90000) { time += far; count.step += (Math.min(far, 9000) / 90 - count.step) * .05; }
+        else { time += 3003; base = null; seen = []; low = Infinity; ready.splice(0).forEach(f => f.close()); }      /* the camera has begun anew, in another mode */
+        if (!decoder || decoder.state !== 'configured' || !going && !shot.key) return;
+        if (!going) heard = clock();
+        going = true;
+        if (came.size > 60 && clock() - heard > 4000) return tell({ end: 'decoder: gives nothing' });
+        const timestamp = Math.round(time * 100 / 9);
+        came.set(timestamp, [clock(), shot.key]);
+        decoder.decode(new EncodedVideoChunk({ type: shot.key ? 'key' : 'delta', timestamp, data: packed(shot.nal) }));
+      },
+      shot: async () => size ? createImageBitmap(c, { resizeWidth: 240 }) : null,
+      stop() { over = true; ready.splice(0).forEach(f => f.close()); if (decoder && decoder.state !== 'closed') decoder.close(); },
+    };
+  }
+  function stage(c, url, tell) {      /* both together */
+    let over = false;
+    const stop = () => { over = true; way.stop(); s.stop(); }, say = m => { if (over) return; if (m.facts) Object.assign(m.facts, s.count); if (m.end) stop(); tell(m); };
+    const s = screen(c, say), way = tap(url, x => { if (x.what) s.what(x.what); if (x.shot) s.show(x.shot); }, say);
+    return { stop, shot: s.shot };
+  }
+  return { join, u16, u32, nil, units, describe, avcC, packed, opener, slicer, tap, screen, stage };
+};
+const K = kit(), { join, u16, u32, nil, units, avcC, packed } = K;
+let coded = !!(window.isSecureContext && window.VideoDecoder), apart = !!window.Worker && 'transferControlToOffscreen' in HTMLCanvasElement.prototype;      /* false where it turns out not to work */
+function perform(v, url, tell) {      /* stage() in a worker, or here */
+  if (!apart) return K.stage(v, url, tell);
+  const at = URL.createObjectURL(new Blob([`'use strict';const kit=(${kit})();let s;onmessage=({data:d})=>{if(d.url)s=kit.stage(d.c,d.url,m=>postMessage(m));else if(d==='shot')s.shot().then(b=>postMessage({shot:b},b?[b]:[]),()=>postMessage({shot:null}));else{s.stop();close()}}`], { type: 'text/javascript' }));
+  const w = new Worker(at), asked = [];
+  let over = false;
+  w.onmessage = ({ data: m }) => { if (over) return; if ('shot' in m) { const f = asked.shift(); if (f) f(m.shot); } else tell(m); };
+  w.onerror = e => { if (over) return; apart = false; tell({ end: `worker: ${e.message}` }); };
+  const c = v.transferControlToOffscreen();
+  w.postMessage({ c, url }, [c]);
+  return { stop() { over = true; w.postMessage('stop'); asked.splice(0).forEach(f => f(null)); setTimeout(() => { w.terminate(); URL.revokeObjectURL(at); }, 800); }, shot: () => new Promise(r => { asked.push(r); w.postMessage('shot'); }) };
 }
-const u16 = n => [n >> 8 & 255, n & 255], u32 = n => [n >>> 24, n >>> 16 & 255, n >>> 8 & 255, n & 255], nil = n => new Uint8Array(n);
+
+/* In the Android app the phone decodes the pictures itself and shows them on a surface of its own under this page, which has a hole there (Picture.java).
+   The page says where, and hears how it goes.  A browser gives a picture back 55 to 70 ms after it got it, the phone's decoder after a few */
+let beneath = PHONE;      /* false where it turns out not to work */
+function below(v, tell) {
+  const quit = new AbortController(), root = document.documentElement.classList;
+  let at = '', over = false;
+  const place = () => {
+    const r = v.getBoundingClientRect(), now = [r.left, r.top, r.width, r.height].map(x => Math.round(x * devicePixelRatio)).join();
+    if (r.width && now !== at) { at = now; fetch('/~/place?' + now).catch(() => { at = ''; }); }
+  };
+  const eye = new ResizeObserver(place), stop = () => { over = true; quit.abort(); eye.disconnect(); root.remove('glass'); };
+  eye.observe(v);
+  place();
+  (async () => {
+    const r = await fetch('/~/live?' + link.key, { signal: quit.signal, cache: 'no-store' });
+    if (r.status === 501) beneath = false;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const from = r.body.getReader(), text = new TextDecoder();
+    for (let x, rest = ''; !(x = await from.read()).done;) {
+      const lines = (rest + text.decode(x.value, { stream: true })).split('\n');
+      rest = lines.pop();
+      for (const l of lines) {
+        const m = JSON.parse(l);
+        if (over) return;
+        if (m.end) throw new Error(m.end);
+        if (m.note) note(m.note);
+        if (m.size) root.add('glass');
+        place();
+        tell(m);
+      }
+    }
+    throw new Error('closed');
+  })().catch(e => { if (over) return; stop(); tell({ end: e.message || e.name }); });
+  return { stop, shot: async () => { const r = await fetch('/~/shot'); return r.ok ? createImageBitmap(await r.blob()) : null; } };
+}
+
+/* The second way, for a card without that program: the camera writes its picture as little transport-stream files of four or eight pictures each */
 const box = (name, ...parts) => { const d = join(...parts); return join(u32(d.length + 8), [...name].map(c => c.charCodeAt(0)), d); };
 /* transport stream -> [{t: time in 1/90000 s, nal: [bytes]}].  whole: the file is known to be complete; if not, the last picture
    counts only when its last packet was filled up, which is how the camera ends a picture */
 function pictures(ts, whole) {
   const out = [];
   let film = -1, now = null;
-  const done = () => {
-    if (now) {
-      const d = join(...now.parts), nal = [];
-      for (let i = 0, from = -1; i <= d.length; i++) {
-        if (i < d.length && !(d[i] === 0 && d[i + 1] === 0 && d[i + 2] === 1)) continue;
-        if (from >= 0) { let end = i; while (end > from && d[end - 1] === 0) end--; if (end > from) nal.push(d.subarray(from, end)); }
-        from = i + 3; i += 2;
-      }
-      out.push({ t: now.t, nal });
-    }
-    now = null;
-  };
+  const done = () => { if (now) out.push({ t: now.t, nal: units(join(...now.parts)) }); now = null; };
   for (let p = 0; p + 188 <= ts.length; p += 188) {
     if (ts[p] !== 71) { p -= 187; continue; }
     const first = ts[p + 1] & 64, pid = (ts[p + 1] & 31) << 8 | ts[p + 2], has = ts[p + 3] >> 4;
@@ -801,48 +1167,6 @@ function pictures(ts, whole) {
   done();
   return out;
 }
-function describe(sps) {      /* the stream's description of itself -> width, height, and the same description with one promise more */
-  const d = sps.filter((b, i) => !(b === 3 && sps[i - 1] === 0 && sps[i - 2] === 0));
-  let at = 32;
-  const bit = () => d[at >> 3] >> 7 - (at++ & 7) & 1, bits = n => { let v = 0; while (n--) v = v * 2 + bit(); return v; };
-  const ue = () => { let n = 0; while (!bit() && n < 32) n++; return 2 ** n - 1 + bits(n); }, se = () => { const v = ue(); return v & 1 ? (v + 1) / 2 : -v / 2; };
-  let chroma = 1;
-  ue();
-  if ([100, 110, 122, 244, 44, 83, 86, 118, 128].includes(d[1])) {
-    chroma = ue(); if (chroma === 3) bit(); ue(); ue(); bit();
-    if (bit()) for (let i = 0; i < (chroma === 3 ? 12 : 8); i++) if (bit()) for (let k = 0, last = 8, next = 8; k < (i < 6 ? 16 : 64); k++) { if (next) next = (last + se() + 256) % 256; last = next || last; }
-  }
-  ue();
-  const order = ue();
-  if (order === 0) ue(); else if (order === 1) { bit(); se(); se(); for (let n = ue(); n--;) se(); }
-  const refs = ue();
-  bit();
-  const w = (ue() + 1) * 16, h = ue() + 1, whole = bit();
-  if (!whole) bit();
-  bit();
-  const cut = bit() ? [ue(), ue(), ue(), ue()] : [0, 0, 0, 0], y = 2 - whole, out = { w: w - 2 * (cut[0] + cut[1]), h: h * 16 * y - 2 * y * (cut[2] + cut[3]), sps };
-  /* "no picture has to wait for a later one": the camera never makes such pictures but does not say so, and a decoder then keeps one back to be sure */
-  if (!bit()) return out;
-  if (bit() && bits(8) === 255) bits(32);
-  if (bit()) bit();
-  if (bit()) { bits(4); if (bit()) bits(24); }
-  if (bit()) { ue(); ue(); }
-  if (bit()) { bits(32); bits(33); }
-  const hrd = () => { if (!bit()) return false; for (let n = ue() + 1, _ = bits(8); n--;) { ue(); ue(); bit(); } bits(20); return true; };
-  if ([hrd(), hrd()].includes(true)) bit();
-  bit();
-  const told = bit(), golomb = n => { const b = (n + 1).toString(2); return '0'.repeat(b.length - 1) + b; };
-  if (told) { bit(); ue(); ue(); ue(); ue(); }
-  if (at > d.length * 8) return out;
-  let text = '';
-  for (let i = 0, end = told ? at : at - 1; i < end; i++) text += d[i >> 3] >> 7 - (i & 7) & 1;
-  text += (told ? '' : '11' + golomb(2) + golomb(1) + golomb(16) + golomb(16)) + golomb(0) + golomb(refs) + '1';
-  const plain = text.padEnd(Math.ceil(text.length / 8) * 8, '0').match(/.{8}/g).map(b => parseInt(b, 2)), safe = [];
-  for (const b of plain) { if (b < 4 && !safe.at(-1) && !safe.at(-2) && safe.length > 1) safe.push(3); safe.push(b); }
-  out.sps = Uint8Array.from(safe);
-  return out;
-}
-const avcC = (sps, pps) => join([1, sps[1], sps[2], sps[3], 255, 225], u16(sps.length), sps, [1], u16(pps.length), pps);
 function opening({ w, h, sps }, pps) {
   const unity = [0, 1, 0, 0, ...nil(12), 0, 1, 0, 0, ...nil(12), 64, 0, 0, 0];
   const entry = box('avc1', nil(6), [0, 1], nil(16), u16(w), u16(h), [0, 72, 0, 0, 0, 72, 0, 0], nil(4), [0, 1], nil(32), [0, 24, 255, 255], box('avcC', avcC(sps, pps)));
@@ -853,9 +1177,8 @@ function opening({ w, h, sps }, pps) {
   return join(box('ftyp', [105, 115, 111, 109, 0, 0, 0, 1, 105, 115, 111, 109, 97, 118, 99, 49]),
     box('moov', box('mvhd', nil(12), u32(90000), nil(4), [0, 1, 0, 0, 1, 0], nil(10), unity, nil(24), u32(2)), trak, box('mvex', box('trex', nil(4), u32(1), u32(1), nil(12)))));
 }
-const packed = s => join(...s.nal.flatMap(b => [u32(b.length), b]));
 function fragment(n, start, shots) {      /* shots: [{len, key, nal}] */
-  const data = shots.map(packed);
+  const data = shots.map(s => packed(s.nal));
   const make = offset => box('moof', box('mfhd', nil(4), u32(n)), box('traf', box('tfhd', [0, 2, 0, 0], u32(1)), box('tfdt', nil(4), u32(start)),
     box('trun', [0, 0, 7, 1], u32(shots.length), u32(offset), ...shots.map((s, i) => join(u32(s.len), u32(data[i].length), s.key ? [2, 0, 0, 0] : [1, 1, 0, 0])))));
   return join(make(make(0).length + 8), box('mdat', ...data));
@@ -864,18 +1187,16 @@ function fragment(n, start, shots) {      /* shots: [{len, key, nal}] */
    film(shots) makes a film of them for the browser's player.  Its clock runs on without a hole, because a player stops at one: what is
    missing is bridged by a picture that stays longer. */
 function reel() {
-  let sps = null, pps = null, n = 0, shift = 0, next = 0, gap = true;
+  const open = K.opener();
+  let n = 0, shift = 0, next = 0, gap = true;
   return {
     lost() { gap = true; },      /* go on from a picture that needs no other */
     add(ts, whole) {
       const shots = [], found = pictures(ts, whole), out = { units: found.map(p => p.nal.map(b => b[0] & 31).join(' ')), shots };
       for (const p of found) {
-        const a = p.nal.find(b => (b[0] & 31) === 7), b = p.nal.find(b => (b[0] & 31) === 8), nal = p.nal.filter(b => [1, 5].includes(b[0] & 31));
-        if (a && b && String(a) !== String(sps)) {
-          sps = a.slice(); pps = b.slice(); gap = true; shots.length = 0;
-          out.what = { ...describe(sps), pps, codec: 'avc1.' + [...sps.slice(1, 4)].map(x => x.toString(16).padStart(2, '0')).join('') };
-        }
-        if (nal.length && sps && p.t !== null) shots.push({ t: p.t, nal, key: nal.some(b => (b[0] & 31) === 5) });
+        const x = open(p.nal, p.t);
+        if (x.what) { out.what = x.what; gap = true; shots.length = 0; }
+        if (x.shot) shots.push(x.shot);
       }
       while (gap && shots.length && !shots[0].key) shots.shift();
       if (shots.length) gap = false;
@@ -900,12 +1221,15 @@ const LINKS = '/gp/gpExec?p=../../../../bin/ln&a=%22-s%20.%20/tmp/live/x;ln%20-s
 let turn = Math.random() * 1024 | 0;
 const detour = () => { turn++; return Array.from({ length: 10 }, (_, i) => 'xy'[turn >> i & 1] + '/').join(''); };
 /* Fetches what the camera writes and hands it on in order, until wanted() says no.  Throws when nothing comes any more.
-   A lost packet can hold up one connection for a third of a second.  So two ask for the list by turns, the pieces come next to each other,
-   one that takes much longer than usual is asked for once more, and one that is too late for its place is left out */
+   A lost packet can hold up one connection for a third of a second.  So what takes much longer than usual is asked for once more on another one,
+   the pieces come next to each other, and one that is too late for its place is left out.
+   The camera has better things to do than to answer: nobody asks for the list long before the next piece can be there, and a browser opens
+   no more than six connections, of which the buttons need one now and then */
 async function receive(wanted, feed, take) {
-  const facts = { pieces: 0, skipped: 0, pictures: 0, bytes: 0, ms: 0, twice: 0, slow: 0 }, queue = [];      /* slow: for how many times thirty pieces the Wi-Fi has not kept up */
+  const facts = { pieces: 0, skipped: 0, pictures: 0, bytes: 0, ms: 0, twice: 0, asked: 0, slow: 0 }, queue = [];      /* slow: for how many times thirty pieces the Wi-Fi has not kept up */
   let hole = false, mark = { ...facts }, linked = false, newest = null, stale = null, heard = 0, alive = Date.now(), list = '', trouble = '', piece = null, units = [], usual = 120, busy = false, over = null;
-  const bring = (name, as) => get('/live/' + (linked ? detour() : '') + name, 4000, { as }).catch(e => { trouble = e.message; return null; });
+  let every = 60, open = 0;      /* the time from one piece to the next, how many are on their way */
+  const bring = (name, as, quit) => get('/live/' + (linked ? detour() : '') + name, 4000, { as, quit }).catch(e => { trouble = e.message; return null; });
   for (let i = 0; i < 6 && !linked && wanted(); i++) {      /* the first time, the camera starts its web server anew just now */
     linked = await get(LINKS, 3000).then(() => true, e => { trouble = e.message; return false; });
     if (!linked) { if (trouble.startsWith('HTTP 4')) break; await wait(300); }
@@ -923,7 +1247,7 @@ async function receive(wanted, feed, take) {
         }
         queue.shift();
         if (p.gap || !p.file) feed.lost();
-        if (!p.file) { facts.skipped++; continue; }
+        if (!p.file) { facts.skipped++; p.quit.forEach(stop => stop()); continue; }
         const got = feed.add(piece = p.file, linked && p.file.length % 188 === 0);
         units = got.units;
         facts.pieces++; facts.bytes += p.file.length; facts.pictures += units.length; facts.ms += p.came - p.at;
@@ -935,116 +1259,80 @@ async function receive(wanted, feed, take) {
     } catch (e) { over = e; }
     busy = false;
   }
-  function order(name, gap) {
-    const p = { at: performance.now(), came: 0, file: undefined, gap };
-    let open = 0;
+  function load(name, gap) {
+    const p = { at: performance.now(), came: 0, file: undefined, gap, quit: [] };
+    let mine = 0;
     const ask = async () => {
-      open++;
-      const file = await bring(name, 'parts');
-      open--;
-      if (p.file !== undefined || !file && open) return;
+      open++; mine++;
+      const file = await bring(name, 'parts', p.quit);
+      open--; mine--;
+      if (p.file !== undefined || !file && mine) return;
       p.came = performance.now();
       p.file = file;
+      p.quit.forEach(stop => stop());      /* the other one, if there is one */
       if (file) usual += (Math.min(600, p.came - p.at) - usual) * .1;
       hand();
     };
     queue.push(p);
     ask();
-    setTimeout(() => { if (p.file === undefined && wanted() && facts.twice < 4 + facts.pieces * .3) { facts.twice++; ask(); } }, Math.max(70, usual * 1.7));
+    setTimeout(() => { if (p.file === undefined && queue.includes(p) && open < 3 && wanted() && facts.twice < 3 + facts.pieces * .12) { facts.twice++; ask(); } }, Math.max(100, usual * 2));
   }
-  function read(text) {      /* 16 names take turns.  -> is there something new? */
-    const names = text.split(/\s+/).filter(l => /^[\w./-]+\d\.ts$/.test(l) && !/precap|dummy/.test(l)).map(l => l.split('/').pop()), now = Date.now();
+  function read(text, now) {      /* 16 names take turns.  now: when the list was asked for.  -> is there something new? */
+    const names = text.split(/\s+/).filter(l => /^[\w./-]+\d\.ts$/.test(l) && !/precap|dummy/.test(l)).map(l => l.split('/').pop());
     if (!names.length) return false;
     const n = +/(\d+)\.ts$/.exec(names.at(-1))[1], anew = newest === null || now - heard > 1000, step = anew ? 1 : (n - newest + 16) % 16;
     if (!step || step > 8) return false;      /* known, or an answer that was overtaken */
+    if (!anew) every += ((now - heard) / step - every) * Math.max(.1, 1 / (facts.pieces + 1));
     heard = now; newest = n;
     const fresh = names.slice(-step), room = Math.max(0, 3 - queue.filter(x => x.file === undefined).length), most = Math.min(room, fresh.length > 3 ? 2 : 3), todo = most ? fresh.slice(-most) : [];
     facts.skipped += fresh.length - todo.length;
     if (anew || todo.length < fresh.length) hole = true;
-    for (const name of todo) { order(name, hole); hole = false; }
+    for (const name of todo) { load(name, hole); hole = false; }
     return true;
   }
-  async function poll(later) {
-    await wait(later);
+  const names = () => new Promise(done => {      /* the list; null: none came */
+    const quit = [];
+    let out = 0, late = 0;
+    const one = async () => {
+      out++; facts.asked++;
+      const text = await bring('amba.m3u8', 'text', quit);      /* without the links the camera holds this answer back for up to a tenth of a second, until there is something new */
+      if (--out && !text) return;
+      clearTimeout(late); done(text); quit.forEach(stop => stop());
+    };
+    late = setTimeout(one, 250);
+    one();
+  });
+  (async () => {
+    let early = 0;      /* when it was asked for the next piece before that was there */
     while (wanted() && !over) {
-      const text = await bring('amba.m3u8', 'text');      /* the camera holds this answer back for up to a tenth of a second, until there is something new */
+      const at = Date.now(), text = await names();
       if (!text) { if (linked && Date.now() - alive > 5000) linked = false; await wait(200); continue; }
       list = text;
       if (stale === null) stale = text;      /* what was left from the last time is no live picture: wait until it moves */
-      if (text === stale) { await wait(40); continue; }
+      if (text === stale) { await wait(60); continue; }
       stale = '';
-      if (!read(text)) await wait(15);
+      const anew = read(text, at), came = early ? (early + at) / 2 : at - every * .08;      /* it was there at once: ask a little sooner the next time */
+      early = anew ? 0 : at;
+      await wait(anew ? Math.max(10, came + every - Date.now()) : 30);
     }
-  }
-  poll(0); poll(60);
+  })();
   while (wanted() && !over) {
     await wait(200);
     if (Date.now() - alive > 9000) over = new Error(`quiet, ${linked ? 'links' : 'plain'}, list ${list.length} …${JSON.stringify(list.slice(-40))}, piece ${piece ? piece.length : '-'}, units ${units.slice(0, 9).join('/') || '-'}, ${trouble || 'no trouble'}`);
   }
   if (over && wanted()) throw over;
 }
-/* The shortest way: the browser's decoder, and a canvas that shows each picture when its turn comes.  A picture's turn is the time it has in the
-   stream plus `base`.  base follows the pieces: most of the last seconds' would have been in time, the few that were later still are not waited for */
-function direct(c, wanted) {
-  const g = c.getContext('2d', { alpha: false }), ready = [], heads = new Set();
-  let decoder = null, broken = null, base = null, waiting = 0, came = [];
-  const out = f => {
-    waiting = 0;
-    if (!wanted()) return f.close();
-    const now = performance.now(), t = f.timestamp / 1000, off = now - t;
-    if (base === null || Math.abs(base - off) > 2500) { base = off + 25; came = []; }
-    if (heads.delete(f.timestamp)) {      /* the first of a piece has the least time */
-      came.push([now, off]);
-      while (came[0][0] < now - 4000) came.shift();
-      if (off > base) c.late++;
-    }
-    const sorted = came.map(x => x[1]).sort((a, b) => a - b), goal = sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * .88))] + 6 : base;
-    base += goal > base ? Math.min(20, (goal - base) * .3) : Math.max(-2.5, goal - base);
-    ready.push(f);
-  };
-  const paint = () => {
-    if (!wanted()) return;
-    requestAnimationFrame(paint);
-    let f = null;
-    while (ready.length && base + ready[0].timestamp / 1000 < performance.now() + 6) { if (f) f.close(); f = ready.shift(); }
-    if (!f) return;
-    if (c.width !== f.displayWidth || c.height !== f.displayHeight) { c.width = f.displayWidth; c.height = f.displayHeight; }
-    g.drawImage(f, 0, 0);
-    c.n++;
-    c.wait = performance.now() - (c.came.get(f.timestamp) || performance.now());
-    c.came.delete(f.timestamp);
-    f.close();
-    if (c.onframe) c.onframe();
-  };
-  Object.assign(c, { late: 0, wait: 0, came: new Map(), kind: 'canvas', stop() { ready.splice(0).forEach(f => f.close()); if (decoder && decoder.state !== 'closed') decoder.close(); } });
-  requestAnimationFrame(paint);
-  return async ({ what, shots }) => {
-    if (broken || (waiting += shots.length) > 50) throw new Error('decoder: ' + (broken ? broken.message : 'gives nothing'));
-    if (what) {
-      if (decoder && decoder.state !== 'closed') decoder.close();
-      decoder = new VideoDecoder({ output: out, error: e => { broken = e; } });
-      decoder.configure({ codec: what.codec, codedWidth: what.w, codedHeight: what.h, description: avcC(what.sps, what.pps), optimizeForLatency: true });
-    }
-    if (c.came.size > 60) c.came.clear();
-    if (heads.size > 20) heads.clear();
-    shots.forEach((s, i) => {
-      const timestamp = Math.round(s.t * 100 / 9);
-      c.came.set(timestamp, performance.now());
-      if (!i) heads.add(timestamp);
-      decoder.decode(new EncodedVideoChunk({ type: s.key ? 'key' : 'delta', timestamp, data: packed(s) }));
-    });
-  };
-}
 const Source = window.ManagedMediaSource || window.MediaSource;
 /* The browser's own player, where a page is not let at the decoder.  It stumbles when a piece is late, so it stays behind by a little more than
-   a piece, each time it stumbles a little further, and comes back slowly.  Playing a little faster or slower keeps the distance */
-async function byPlayer(v, wanted, feed) {
-  const src = new Source();
-  Object.assign(v, { muted: true, disableRemotePlayback: true, src: URL.createObjectURL(src), late: 0, wait: 0, kind: 'video' });
+   a piece, each time it stumbles a little further, and comes back slowly.  Playing a little faster or slower keeps the distance.
+   single: pictures come one by one, so it can stay much closer */
+async function byPlayer(v, wanted, feed, single) {
+  const src = new Source(), floor = single ? .05 : .22, more = single ? .03 : .1;
+  Object.assign(v, { muted: true, disableRemotePlayback: true, src: URL.createObjectURL(src), late: 0, wait: 0 });
   v.stop = () => { const url = v.src; v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); };
   await new Promise(r => src.addEventListener('sourceopen', r, { once: true }));
-  let buffer = null, least = .25, aim = least, n = 0;
-  v.onwaiting = () => { aim = Math.min(1, aim + .1); v.late++; };
+  let buffer = null, least = floor, aim = least, n = 0;
+  v.onwaiting = () => { aim = Math.min(1, aim + more); v.late++; };
   if (v.requestVideoFrameCallback) { v.n = 0; const frame = () => { if (wanted()) { v.n++; if (v.onframe) v.onframe(); v.requestVideoFrameCallback(frame); } }; v.requestVideoFrameCallback(frame); }
   const idle = () => buffer.updating ? new Promise(r => buffer.addEventListener('updateend', r, { once: true })) : null;
   return async ({ what, shots }) => {
@@ -1057,20 +1345,105 @@ async function byPlayer(v, wanted, feed) {
     }
     if (!shots.length) return;
     const long = shots.length * (shots.length > 1 ? (shots.at(-1).t - shots[0].t) / (shots.length - 1) : 3003) / 90000;
-    if (!n) aim = Math.max(least, long * 1.6);
-    least = Math.max(.22, long * 1.4);
+    if (!single) { if (!n) aim = Math.max(least, long * 1.6); least = Math.max(floor, long * 1.4); }
     await idle();
     buffer.appendBuffer(feed.film(shots));
     await idle();
     const r = buffer.buffered, end = r.length ? r.end(r.length - 1) : 0, ahead = end - v.currentTime;
     v.wait = ahead * 1000;
-    if (ahead > aim + Math.max(.4, long * 2) || v.currentTime < (r.length ? r.start(r.length - 1) : 0)) v.currentTime = Math.max(0, end - aim);
-    else v.playbackRate = Math.abs(ahead - aim) < .05 ? 1 : Math.min(1.25, Math.max(.8, 1 + (ahead - aim) * .8));
+    if (ahead > aim + (single ? .3 : Math.max(.4, long * 2)) || v.currentTime < (r.length ? r.start(r.length - 1) : 0)) v.currentTime = Math.max(0, end - aim);
+    else v.playbackRate = Math.abs(ahead - aim) < (single ? .02 : .05) ? 1 : Math.min(1.25, Math.max(.8, 1 + (ahead - aim) * (single ? 2 : .8)));
     if (v.paused && ahead > aim * .8) v.play().catch(() => { });
-    if (++n % 40 === 0) { aim = Math.max(least, aim - .05); if (v.currentTime > 12) { buffer.remove(0, v.currentTime - 6); await idle(); } }
+    if (++n % 40 === 0) { aim = Math.max(least, aim - (single ? .004 : .05)); if (v.currentTime > 12) { buffer.remove(0, v.currentTime - 6); await idle(); } }
   };
 }
-let watching = store.get('eye') !== 'off', thirds = store.get('lines') === 'on', player = null, failed = 0, seenPicture = false;
+async function closely(v, wanted, url, tell) {      /* that player with the pictures of the first way */
+  const feed = reel(), take = await byPlayer(v, wanted, feed, true);
+  let pile = [], what = null, going = false, busy = false;
+  const way = K.tap(url, async x => {
+    if (x.what) { what = x.what; pile = []; going = false; }
+    if (x.shot && (going = going || x.shot.key)) pile.push(x.shot);
+    if (busy) return;
+    busy = true;
+    try { while (wanted() && (what || pile.length)) { const got = { what, shots: pile }; what = null; pile = []; await take(got); } } catch (e) { way.stop(); tell({ end: e.message }); }
+    busy = false;
+  }, m => { if (m.facts) Object.assign(m.facts, { shown: v.n || 0, late: v.late, step: 17, done: 1, ms: v.wait }); tell(m); });
+  return { stop: way.stop, shot: async () => v.videoWidth ? createImageBitmap(v, { resizeWidth: 240 }) : null };
+}
+function native(v) {      /* older iPhones have no MediaSource, but play the camera's list by themselves */
+  v.stop = () => { v.pause(); v.removeAttribute('src'); v.load(); };
+  return new Promise((_, no) => { v.onerror = v.onended = no; v.src = '/live/amba.m3u8'; v.play().catch(() => { }); });
+}
+
+/* How the camera makes its live picture is in the camera's memory, the program on the card writes it there (firmware/src/view.py): quicker, so that less time
+   goes by, and with more lines.  Switched off, the camera has forgotten it.  LADDER: what comes next when the Wi-Fi does not keep up */
+const CLARITY = [['2', '清晰', '480 線，每秒 60 張。一般都用這個'], ['4', '極速', '每秒 120 張，延遲最短、最順。相機比較熱也比較耗電，離相機近的時候用'], ['3', '最清晰', '720 線，每秒 60 張。離相機近的時候用'], ['1', '省訊號', '240 線，每秒 60 張。離相機遠、畫面會頓的時候用'], ['0', '原廠', '240 線，每秒 30 張，延遲比較長']];
+const LADDER = { 4: ['4', '2', '5', '1'], 3: ['3', '2', '5', '1'], 2: ['2', '5', '1'], 1: ['1'], 0: ['0'] }, LINES = { 0: 240, 1: 240, 2: 480, 3: 720, 4: 480, 5: 480 };
+const VERSION = '1.7', PROGRAM = 3;      /* of the app, and of the way it talks to the program on the card */
+const pushed = () => !!link && link.h3b === PROGRAM && !!link.push, boot = () => link && (link.boot || link.key);      /* boot: another one after each start of the camera */
+const door = () => new URL((PHONE || link.pc ? '/push/' : `http://${location.hostname}:8554/`) + link.key, location.href).href;
+const chosen = () => LADDER[store.get('view')] ? store.get('view') : '2', clarity = v => v === '5' ? '流暢' : (CLARITY.find(x => x[0] === String(v)) || CLARITY[4])[1];
+let loud = 0, warned = 0, down = 0, poor = 0, fair = 0, patience = 40, climbed = 0, nudged = '', fitting = null;      /* down: steps below what was chosen.  loud: seconds with too strong a signal */
+function grade() {      /* what is right just now.  The middle view has no 120 pictures a second, it would show the wide one */
+  const all = LADDER[chosen()], v = all[Math.min(down, all.length - 1)], c = state();
+  return v === '4' && c.mode === 0 && c.fov === 1 ? '2' : v;
+}
+async function afresh() {      /* the camera looks at it when it sets up its picture: when it is told its resolution once more, or goes to another mode */
+  const m = cam.mode, show = { mode: m };
+  if (m === 0) return send('VV', cam.vv);
+  hope(show);
+  try { await send('CM', 0); await until(s => s.mode === 0 && !s.busy, 4000); await send('CM', m); await until(s => s.mode === m && !s.busy, 5000); } finally { settle(show); }
+}
+const fit = () => fitting = fitting || (async () => {
+  try {
+    await null;      /* or it would be over before it is known that it has begun */
+    for (let v; pushed() && !DEMO && cam && !cam.rec && !firing && (v = grade()) !== String(link.view);) {
+      await order('view=' + v, 8000);
+      link.view = v;
+      note(`view ${v}`);
+      await afresh();
+      if (player) player.since = performance.now();
+    }
+  } catch (e) { note(`view: ${e.message}`); }
+  finally { fitting = null; }
+})();
+function tooNear(f) {      /* once in a while */
+  if (Date.now() - warned < 180000) return;
+  warned = Date.now();
+  toast('手機離相機太近，訊號太強反而會卡。拿遠一點，約 1 公尺就會順');
+  note(`too near: ${f.signal}, longest pause ${f.pause} ms`);
+}
+function judge(f, v) {      /* once a second */
+  const age = performance.now() - v.since, c = cam, { came, lost } = v.before || { came: 0, lost: 0 }, gone = f.lost - lost, share = gone / Math.max(1, gone + f.came - came);
+  v.before = { came: f.came, lost: f.lost };
+  if (dressing) { v.busy = performance.now(); poor = 0; }      /* a look on its way to the camera holds up the pictures */
+  if (!c || c.rec || fitting || dressing || age < 3000 || performance.now() - (v.busy || -1e5) < 4000) return;
+  const mark = [boot(), link.view, c.mode].join();
+  if (link.view > '0' && nudged !== mark && (v.size && v.size[1] < LINES[link.view] * .8 || f.step > 25)) { nudged = mark; note(`view ${link.view}: only ${v.size && v.size[1]} lines, ${Math.round(f.step)} ms apart`); return afresh().catch(() => { }); }
+  if (age < 4000) return;
+  const all = LADDER[chosen()];
+  /* Next to the camera a phone gets too strong a signal, and the camera then sends as slowly as it can: 80 kB a second at -15 dBm, 240 at -35 (tried) */
+  const trouble = share > .02 || f.pause > 90, close = !!f.signal && f.signal[0] > -26;
+  loud = close ? Math.max(0, loud + (trouble ? 1 : -.1)) : 0;
+  if (loud > 4) tooNear(f);
+  /* What does come may well come in time when the camera has left out every second picture, because the way was full.  It says so only with the next picture
+     that needs no other, so a good second or two in between mean nothing */
+  const bad = share > .4 ? 2 : f.behind > 120 || share > .12 ? 1 : 0;
+  poor = bad ? poor + bad : Math.max(0, poor - .34);
+  fair = f.behind < 50 && share < .02 ? fair + 1 : 0;
+  if (poor > 2 && down < all.length - 1) {
+    down = Math.max(down + 1, close ? all.indexOf('5') : 0); poor = fair = 0;
+    if (Date.now() - climbed < 60000) patience = Math.min(600, patience * 2);
+    note(`live: ${f.behind} ms behind, ${Math.round(share * 100)}% left out, ${f.said}, now ${grade()}`);
+    if (close) tooNear(f);
+    else if (store.get('slow') !== boot() && Date.now() - warned > 20000) { store.set('slow', boot()); toast('Wi‑Fi 變慢，預覽先降一級，恢復後會自己調回來'); }
+    fit();
+  } else if (down && fair > patience) { down--; fair = 0; climbed = Date.now(); note(`live: good again, now ${grade()}`); fit(); }
+}
+const pickClarity = () => choose('即時畫面', '只影響手機上看到的，不影響錄下來的影片。', CLARITY, chosen(), v => { store.set('view', v); down = 0; patience = 40; if (DEMO) link.view = v; refresh(); fit(); });
+
+let robbed = [];      /* when somebody else has taken the live picture.  The program on the card gives it to whoever comes last */
+let watching = store.get('eye') !== 'off', thirds = store.get('lines') === 'on', player = null, failed = 0, misfits = 0, seenPicture = false;
 function say(...what) { fill($('#viewtext'), what.map(x => x && typeof x === 'string' ? el('p', {}, x) : x)); lines(); }      /* over the live picture */
 const lines = () => { $('#lines').hidden = !thirds || !player || !!$('#viewtext').childElementCount; };
 function stopPreview(...what) {
@@ -1080,113 +1453,120 @@ function stopPreview(...what) {
   say(...what);
 }
 const here = () => WIDE.matches || tab === 'shoot';
-let coded = !!(window.isSecureContext && window.VideoDecoder);      /* false after its first mistake */
+/* While the camera records it goes on with a small picture in many modes, and the program on the card sends that in the same connection.
+   blind: the modes that turned out to have none.  There the time takes the place of the picture */
+const blind = new Set(), filming = () => [cam.mode, cam.vv, cam.fs].join();
+function rolled() {      /* a recording has begun or ended */
+  if (!player || !(DEMO || player.kind) || cam.rec && blind.has(filming())) return preview();
+  player.since = performance.now();
+  tick();
+}
 async function preview() {
   if (!cam || !here() || document.hidden) return;
-  if (cam.rec) { stopPreview(); return tick(); }
+  if (cam.rec && (DEMO || !watching || !pushed() || blind.has(filming()))) { stopPreview(); return tick(); }
   if (!watching) return stopPreview('即時畫面已關閉，比較省電', button('打開', () => watch(true)));
   if (cam.mode > 3) return;
-  if (DEMO) { stopPreview(); player = demo.picture(); $('#view').prepend(player); $('#view').style.setProperty('--shape', demo.shape()); lines(); return; }
-  stopPreview('即時畫面準備中…');
-  const v = player = coded ? el('canvas', { 'aria-hidden': true }) : el('video', { playsinline: true, muted: true, 'aria-hidden': true }), wanted = () => v === player, feed = reel();
-  let facts = null, what = null;
-  v.muted = true; v.autoplay = !coded && !Source; v.n = coded ? 0 : NaN;      /* counts the pictures; NaN: nobody does */
-  $('#view').prepend(v);
-  const first = () => {      /* a picture is there, or one of another size */
+  if (DEMO) { stopPreview(); player = demo.picture(); $('#view').prepend(player); $('#app').style.setProperty('--shape', demo.shape()); lines(); return; }
+  if (cam.rec) { stopPreview(); tick(); } else stopPreview('即時畫面準備中…');
+  let v = null;
+  const wanted = () => v === player, seat = () => {      /* what shows it.  Before the camera's card is known it may be the wrong one */
+    const old = v, kind = beneath && pushed() ? 'div' : coded ? 'canvas' : 'video';
+    if (old && old.localName === kind) return;
+    v = player = el(kind, kind === 'video' ? { playsinline: true, muted: true, 'aria-hidden': true } : { class: kind === 'div' ? 'hole' : null, 'aria-hidden': true });
+    v.muted = true; v.autoplay = kind === 'video' && !Source; v.n = NaN;      /* counts the pictures; NaN: nobody does */
+    v.onplaying = v.onframe = first;
+    if (old) old.replaceWith(v); else $('#view').prepend(v);
+  }, first = () => {      /* a picture is there, or one of another size */
     if (!wanted()) return;
     v.onframe = null;
     const [w, h] = extent(v);
     if (!w) return;
     if (!seenPicture) note(`first picture ${w}x${h}, ${(performance.now() / 1000).toFixed(1)} s after opening`);
     seenPicture = true; failed = 0;
-    $('#view').style.setProperty('--shape', w / h);
+    $('#app').style.setProperty('--shape', w / h);
+    v.there = true;
     say();
-    if (trial) proven();
-    if (!v.report) setTimeout(() => v.report && v.report(), 15000);
-    v.report = () => { v.report = null; if (facts && facts.pieces > 20) note(`live: ${v.kind} ${w}x${h}, ${(facts.pictures / facts.pieces).toFixed(1)} pictures and ${Math.round(facts.bytes / facts.pieces / 1000)} kB a piece, ${Math.round(facts.ms / facts.pieces)} ms to fetch, then ${Math.round(v.wait)} ms to the screen, late ${v.late}, asked twice ${facts.twice}, skipped ${facts.skipped} of ${facts.pieces + facts.skipped}`); };
+    tick();
+    if (!v.told) { v.told = true; setTimeout(() => v.report && v.report(), 15000); }
   };
-  v.onplaying = v.onframe = first;
+  seat();
   try {
     for (let i = 0; i < 40 && wanted() && cam && !cam.linux; i++) { if (!i) say('相機還在開機，畫面等一下就來…'); await wait(700); }
-    if (wanted()) await bigger();
+    await helping;
     if (!wanted()) return;
-    await send('PV', 2);
-    if (!coded && !Source) return await native(v);
-    const take = coded ? direct(v, wanted) : await byPlayer(v, wanted, feed);
-    await receive(wanted, feed, async (got, f) => {
-      facts = f;
-      if (got.what) { what = got.what; v.onframe = first; }
-      await take(got);
-      if (f.slow > 1) { f.slow = 0; tooSlow(); }
-    });
+    seat();
+    if (!cam.rec) await send('PV', 2);
+    if (v.localName === 'video' && !Source) return await native(v);
+    if (pushed()) { await fit(); if (wanted()) await flow(v, wanted, first); }
+    else await pieces(v, wanted, first);
   } catch (e) {
     if (!wanted()) return;
     note(`picture: ${e.message}`);
-    if (e.message.startsWith('decoder') && coded) { coded = false; return preview(); }
-    if (!cam || cam.rec) return stopPreview();
-    if (++failed < 3) { stopPreview('重新接收即時畫面…'); await wait(1200); if (!player && cam && !cam.rec) preview(); }
+    if (e.message.startsWith('worker')) { apart = false; return preview(); }
+    if (!beneath && v.localName === 'div') return preview();
+    if (e.message.startsWith('decoder') && (coded || v.localName === 'div')) {      /* one that has shown pictures only stumbled: the other way of playing is much slower */
+      misfits = v.n > 20 ? performance.now() - v.since > 15000 ? 1 : misfits + 1 : misfits + 3;
+      if (misfits > 5) { misfits = 0; if (v.localName === 'div') beneath = false; else coded = false; }
+      return preview();
+    }
+    if (!cam) return stopPreview();
+    if (cam.rec && e.message.startsWith('quiet')) { blind.add(filming()); stopPreview(); return tick(); }
+    if (e.message === 'HTTP 403') { anew = true; return stopPreview('重新接收即時畫面…'); }      /* the camera was started again */
+    if (e.message === 'closed' && v.n > 0) {
+      robbed = [...robbed.filter(t => Date.now() - t < 12000), Date.now()];
+      if (robbed.length > 2) { robbed = []; return stopPreview('另一台裝置正在看即時畫面', button('接回來', preview)); }
+    }
+    if (++failed < 5) {
+      if (cam.rec) { stopPreview(); tick(); } else stopPreview('重新接收即時畫面…');
+      await wait(failed * 400);
+      if (failed > 1 && link && link.key) await news().catch(() => { });      /* starts the program on the card again, if that has stopped */
+      if (!player && cam) preview();
+    }
+    else if (cam.rec) { stopPreview(); tick(); }
     else stopPreview('收不到即時畫面，拍攝不受影響。', button('再試一次', () => { failed = 0; preview(); }));
   }
 }
-const extent = v => [v.videoWidth || v.naturalWidth || v.width, v.videoHeight || v.naturalHeight || v.height];
-
-/* A bigger live picture than the original's (firmware/src/view.py).  It is tried while the camera runs.  Only when it has arrived the card keeps
-   it for every start: should this camera not bear it, everything is as before once it was switched off and on */
-const CLARITY = [['2', '最清晰', '720 線。手機離相機近的時候用'], ['1', '清晰', '480 線，一般都用這個'], ['0', '原廠', '240 線。畫面一直頓的時候用']];
-let trial = null, nudged = false, proving = null;      /* trial: the size that waits for its first picture.  proving: the player that shows it */
-let slow = null;      /* what the Wi-Fi of this place can take, once it did not keep up */
-const clarity = () => slow ?? (store.get('clarity') || '1');
-/* not again by itself when the last trial ended before the picture came and the camera was off since then */
-const boot = () => link.boot || link.key;      /* another one after each start of the camera */
-const another = () => !!link && !!link.view && (link.sent ?? link.view) !== clarity() && (clarity() === '0' || !link.tries || store.get('tried') === boot());
-async function bigger() {
-  if (link && link.view === '0' && link.tries && clarity() !== '0' && store.get('tried') !== boot()) {
-    store.set('clarity', '0');
-    note('view: given up');
-    toast('上次換成清晰的預覽時相機中斷了，先用原廠的。想再試，到設定的「預覽畫質」選');
-  }
-  if (!another()) return;
-  const want = clarity();
-  store.set('tried', boot());
-  try {
-    const got = new TextDecoder().decode(await ask('view=' + want, 9000)).trim();
-    note(`view ${want}: ${got}`);
-    if (got === 'live') { link.sent = trial = want; nudged = false; }
-  } catch (e) { note(`view: ${e.message}`); }
+const flow = (v, wanted, first) => new Promise((_, no) => {      /* the first way: ends with an error */
+  const url = door();
+  v.since = performance.now();
+  v.report = () => {
+    const f = v.facts;
+    v.report = null;
+    if (f && f.done) note(`live: ${v.kind} ${extent(v).join('x')}, view ${link && link.view}, ${(1000 / f.step).toFixed(0)} a second, came ${f.came}, shown ${f.shown}, late ${f.late}, left out ${f.lost}, ${(f.bytes / f.came / 1000).toFixed(1)} kB each, ${(v.kind === 'player' ? f.ms : f.ms / f.done).toFixed(0)} ms to decode, ${v.kind === 'phone' ? `waits ${f.wait.toFixed(0)} ms, stood still ${f.holes} times, ${(1000 / f.tick).toFixed(0)} steps, signal ${f.signal}, ` : ''}${f.behind} ms behind, ${f.said}`);
+  };
+  const tell = m => {
+    if (!wanted()) return;
+    if (m.size) { v.size = m.size; first(); }
+    if (m.facts) {
+      const none = cam && cam.rec && v.facts && v.facts.came === m.facts.came && performance.now() - v.since > 2500;
+      v.facts = m.facts; v.n = m.facts.shown;
+      if (none) return no(new Error('quiet, recording'));
+      judge(m.facts, v);
+    }
+    if (m.end) no(new Error(m.end));
+  };
+  const on = s => { const stop = v.stop; v.stop = () => { s.stop(); if (stop) stop(); }; v.shot = s.shot; if (!wanted()) s.stop(); };
+  v.kind = v.localName === 'div' ? 'phone' : !coded ? 'player' : apart ? 'worker' : 'page';
+  if (v.kind === 'phone') on(below(v, tell)); else if (coded) on(perform(v, url, tell)); else closely(v, wanted, url, tell).then(on, no);
+});
+async function pieces(v, wanted, first) {      /* the second way */
+  const feed = reel(), tell = m => { if (m.size) { v.size = m.size; first(); } if (m.end) bad = m.end; };
+  let bad = '', s = null, take, facts = null;
+  if (coded) {
+    s = K.screen(v, tell);
+    v.stop = s.stop; v.shot = s.shot;
+    take = async ({ what, shots }) => { if (bad) throw new Error(bad); if (what) s.what(what); shots.forEach(s.show); v.n = s.count.shown; };
+  } else { take = await byPlayer(v, wanted, feed); v.shot = async () => v.videoWidth ? createImageBitmap(v, { resizeWidth: 240 }) : null; }
+  v.report = () => { v.report = null; if (facts && facts.pieces > 20) note(`live: files ${extent(v).join('x')}, ${(facts.pictures / facts.pieces).toFixed(1)} pictures and ${Math.round(facts.bytes / facts.pieces / 1000)} kB a piece, ${Math.round(facts.ms / facts.pieces)} ms to fetch, asked twice ${facts.twice}, for the list ${(facts.asked / (facts.pieces + facts.skipped)).toFixed(1)} times a piece, skipped ${facts.skipped} of ${facts.pieces + facts.skipped}`); };
+  await receive(wanted, feed, async (got, f) => { facts = f; if (got.what && !coded) v.onframe = first; await take(got); });
 }
-async function proven() {
-  const size = trial, now = player, high = () => extent(now)[1];
-  if (proving === now) return;
-  proving = now;
-  await wait(1200);
-  if (now === player && size !== '0' && high() < 400 && !nudged && cam && !cam.rec && cam.mode === 0) {      /* the camera has not looked at the new numbers yet: when a resolution is chosen it does */
-    nudged = true;
-    note(`view ${size}: still ${high()} lines`);
-    await send('VV', cam.vv).catch(() => { });
-    await wait(2500);
-  }
-  await wait(1300);
-  if (now !== player || !link || trial !== size) return;      /* gone meanwhile: the next picture asks again */
-  try { await ask(`view=${size},keep`, 9000); trial = null; Object.assign(link, { view: size, tries: 0 }); note(`view ${size}: kept, ${high()} lines`); } catch (e) { note(`view: ${e.message}`); }
-}
-function tooSlow() {      /* more than half of the pieces came too late to be shown */
-  const now = +(link && (link.sent ?? link.view) || 0);
-  note(`too slow for view ${now}`);
-  if (!now || trial) return;
-  slow = String(now - 1);
-  toast('Wi‑Fi 跟不上，即時畫面先調低一級');
-  preview();
-}
-function native(v) {      /* older iPhones have no MediaSource, but play the camera's list by themselves */
-  v.stop = () => { v.pause(); v.removeAttribute('src'); v.load(); };
-  return new Promise((_, no) => { v.onerror = v.onended = no; v.src = '/live/amba.m3u8'; v.play().catch(() => { }); });
-}
+const extent = v => v.size || [v.videoWidth || v.naturalWidth || v.width, v.videoHeight || v.naturalHeight || v.height];
 function watch(on) { watching = on; failed = 0; store.set('eye', on ? 'on' : 'off'); if (!on) rest(); preview(); }
-function rest() { if (player && !DEMO && cam && !cam.rec) send('PV', 0).catch(() => { }); if (!cam || !cam.rec) stopPreview(); }      /* the camera stops sending: saves its battery */
+function rest() { if (player && !DEMO && cam && !cam.rec) send('PV', 0).catch(() => { }); stopPreview(); }      /* the camera stops sending: saves its battery */
 
 /* ---------- the shooting page ---------- */
 const battery = (n, part) => `<svg class="bat" viewBox="0 0 34 18" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h30v5h4v8h-4v5H0zM2 2v14h26V2z"/>${n === 4 ? '<path d="M17 3 9 10h5l-2 5 8-7h-5z"/>' : part ? `<path d="M4 4h${(22 * part / 100).toFixed(1)}v10H4z"/>` : [0, 1, 2].filter(i => n > i).map(i => `<path d="M${4 + i * 8} 4h6v10h-6z"/>`).join('')}</svg>`;
-let level = 0, shown = '', seenKey = '', was = null, photos0 = 0;      /* level: the percentage on show; the camera's own wavers by one */
+let level = 0, shown = '', seenKey = '', was = null;      /* level: the percentage on show; the camera's own wavers by one */
 const due = key => key in wish && wish[key] !== cam[key] ? ' wait' : '';
 const pickHold = () => choose('按住快門', '按住相機上的快門時', [[0, '拍一張'], [3, '每秒 3 張'], [5, '每秒 5 張'], [10, '每秒 10 張']], state().hold, v => put('CS', 'hold', v));
 /* the big numbers of each mode: value, unit, name, what a tap opens, whose answer it waits for */
@@ -1226,10 +1606,12 @@ function draw() {
   tags();
   document.body.classList.toggle('recording', c.rec);
   $('#shutter').setAttribute('aria-label', c.rec ? '停止' : c.mode === 0 ? '開始錄影' : c.mode === 3 ? '開始縮時' : '拍照');
-  if (was !== null && was !== c.rec) { if (c.rec) photos0 = c.photos; else newest(1200); preview(); }
+  if (c.rec && toning) toning.close();
+  if (was !== null && was !== c.rec) { if (c.rec) snap(); else newest(1200, true); rolled(); }
+  counted();
   was = c.rec;
   const seen = JSON.stringify({ ...c, time: 0, minutes: 0, left: 0, photos: 0, videos: 0, bat: 0, power: 0, busy: 0, preview: 0 });
-  if (seen !== seenKey) { seenKey = seen; refresh(); }
+  if (seen !== seenKey) { seenKey = seen; refresh(); if (player) fit(); }
 }
 function tags() {      /* on the picture: what is on although no button of this page shows it */
   const c = cam && state();
@@ -1243,13 +1625,21 @@ function refresh() {
 /* the shutter */
 let firing = false, counting = 0, delay = +store.get('delay') || 0, ticker = 0;
 const two = n => String(n).padStart(2, '0');
-function tick() {      /* while recording the camera sends no picture, so its place shows the time */
+function ran() {      /* how long it has been recording, and in a time-lapse how many pictures that made */
+  if (began < 0) return ['縮時中', ''];
+  const s = Math.max(0, Date.now() - began) / 1000 | 0, h = s / 3600 | 0, n = cam.mode === 3 ? cam.photos - photos0 : 0;
+  return [(h ? h + ':' : '') + two((s / 60 | 0) % 60) + ':' + two(s % 60), n > 0 ? `已拍 ${n} 張` : ''];
+}
+function tick() {      /* while recording: the time, over the picture or in its place */
   clearTimeout(ticker);
-  if (!cam || !cam.rec || !here()) return;
-  const ms = Math.max(0, Date.now() - began), s = ms / 1000 | 0, h = s / 3600 | 0, n = cam.photos - photos0;
-  say(el('div', { class: 'clock', role: 'timer' }, el('b', {}, el('i'), (h ? h + ':' : '') + two((s / 60 | 0) % 60) + ':' + two(s % 60)),
-    el('p', {}, cam.mode === 3 ? n > 0 ? `縮時中，已拍 ${n} 張` : '縮時中' : cam.loop ? '循環錄影，舊的會自動蓋掉' : `還能錄 ${cam.minutes} 分鐘`)));
-  ticker = setTimeout(tick, 1010 - ms % 1000);
+  if (!cam || !cam.rec || !here()) return fill($('#run'));
+  const [time, taken] = ran();
+  if (player && (DEMO || player.there)) fill($('#run'), el('i'), time, taken && el('small', {}, taken));
+  else {
+    fill($('#run'));
+    say(began < 0 ? time : el('div', { class: 'clock', role: 'timer' }, el('b', {}, el('i'), time), el('p', {}, cam.mode === 3 ? taken ? `縮時中，${taken}` : '縮時中' : cam.loop ? '循環錄影，舊的會自動蓋掉' : `還能錄 ${cam.minutes} 分鐘`)));
+  }
+  ticker = setTimeout(tick, 1010 - Math.max(0, Date.now() - began) % 1000);
 }
 async function press() {
   if (!cam || firing) return;
@@ -1275,8 +1665,10 @@ async function fire() {
   document.body.classList.add('firing');
   if (navigator.vibrate) navigator.vibrate(18);
   try {
+    await fitting;      /* the camera may be in another mode for a moment */
     if (cam.nocard) return toast('相機裡沒有記憶卡');
     const rec = cam.rec, n = cam.photos, film = cam.mode === 0 || cam.mode === 3;
+    if (!film && !rec) snap();
     if ((await send('SH', rec ? 0 : 1))[0] !== 0) return toast('相機正在忙，等一下再按');
     if (film || rec) { if (!await until(s => s.rec !== rec, 6000)) toast(rec ? '相機還在錄影，再按一次停止' : '相機沒有開始錄影，看一下記憶卡'); return; }
     const v = $('#view');
@@ -1284,7 +1676,7 @@ async function fire() {
     void v.offsetWidth;
     v.classList.add('flash');
     if (!await until(s => s.photos !== n, 8000)) toast('已按下快門');
-    newest(300);
+    newest(300, true);
   } catch { toast('相機沒有回應，再按一次'); }
   finally { firing = false; document.body.classList.remove('firing'); }
 }
@@ -1300,22 +1692,74 @@ addEventListener('keydown', e => {      /* at the PC the space bar is the shutte
   if (e.code === 'Space' && !e.repeat && cam && !/^(INPUT|BUTTON|SELECT|VIDEO|CANVAS|A)$/.test(e.target.tagName) && !$('dialog[open]')) { e.preventDefault(); press(); }
 });
 
-/* what is on the card.  The web server's own folder pages answer at once.  The camera's list program is only the second way: asked again
-   before the last answer is finished, or after a break, it says "420" for up to 45 seconds */
-let listing = null;
+/* What is on the card.  The names come first, from the program on the card: with 316 files the camera reads them in 1.3 s.  To look up one file takes it
+   30 ms, and the folder pages of its web server do that with each: 17 s (tried).  So when a file was made and how big it is comes after the names, the
+   newest first, and is kept for the next time.  The camera's own list program is only the last way: asked again before the last answer is finished, or
+   after a break, it says "420" for up to 45 seconds */
+let listing = null, made = {}, big = {}, ways = {}, dating = null, checked = false;      /* made: when, '101GOPRO/GOPR0304.MP4' -> seconds by the camera's clock, which knows no time zones.  big: bytes.  ways: how a series was taken, by its first photo.  checked: the newest were compared with this card */
+try { for (const [n, [t, s, w]] of Object.entries(JSON.parse(store.get('files')) || {})) { made[n] = t; big[n] = s; if (w) ways[n] = w; } } catch { }
+const dated = first => dating = dating || when(first).catch(e => note(`album: dates ${e.message}`)).finally(() => { dating = null; });
 const listMedia = () => listing = listing || readCard().finally(() => { listing = null; });
 async function readCard() {
   if (DEMO) return sortMedia(demo.media());
   const began = Date.now(), said = (how, list) => { note(`album: ${how}, ${list.length} items, ${((Date.now() - began) / 1000).toFixed(1)} s`); return list; };
   let why = 'empty';
-  try { const list = sortMedia(await folders()); if (list.length || !cam || !(cam.photos + cam.videos)) return said('folders', list); } catch (e) { why = e.message; }
+  for (const [how, way] of [['names', names], ['folders', folders]]) if (how !== 'names' || dates()) try {
+    const list = sortMedia(await way());
+    if (list.length || !cam || !(cam.photos + cam.videos)) return said(how, list);
+  } catch (e) { why = e.message; }
   for (note(`album: folders ${why}`); ;) {
     try { return said('list', sortMedia((await get('/gp/gpMediaList', 130000, { as: 'json' })).media)); }
     catch (e) { if (e.message !== 'HTTP 420' || Date.now() - began > 150000 || !cam || cam.rec) { note(`album: list ${e.message}`); throw e; } }
     await wait(4000);
   }
 }
-async function folders() {      /* in the form that the list program has */
+const dates = () => !DEMO && !!link && !!link.key && link.h3b > 1;      /* the program on the card knows them, the folder pages do not */
+/* From the names one sees only that some photos belong together.  How they were taken the camera writes into each of them (C033778C): 9 in a burst, 10 in a
+   time-lapse, 11 while the shutter was held, 13 a single one.  1: it says nothing.  Then, and until it has been read, their number has to do */
+const lapsed = v => { const w = v.group && ways[`${v.d}/${v.n}`]; return !!v.group && (w > 1 ? w === 10 : ![3, 5, 10, 30].includes(v.names.length)); };
+const known = v => !!born(v) && (!v.group || !!ways[`${v.d}/${v.n}`]);
+async function sorts(list) {
+  for (const v of list) {
+    const n = `${v.d}/${v.n}`;
+    if (!v.group || ways[n]) continue;
+    if (cam && cam.rec) return;
+    const b = new Uint8Array(await insist(() => get('/videos/DCIM/' + n, 8000, { init: { headers: { Range: 'bytes=0-1535' } } })).catch(e => { if (/HTTP 4/.test(e.message)) return []; throw e; }));      /* empty, or gone meanwhile */
+    let i = 0;
+    while (i + 12 < b.length && !(b[i] === 0x92 && b[i + 1] === 0x7c && !b[i + 2] && b[i + 3] === 7)) i++;      /* the maker's own note.  Where it stands is counted from byte 12 */
+    ways[n] = i + 12 < b.length && b[12 + (b[i + 8] << 24 | b[i + 9] << 16 | b[i + 10] << 8 | b[i + 11])] || 1;
+  }
+}
+const listed = async (what, form) => Array.from(new TextDecoder().decode(await insist(() => tell(what, 20000))).matchAll(form));
+async function names() {
+  const all = {};
+  for (const [, d, n] of await listed('names', /^(\d{3}\w{5})\/([^/\s]+)$/gm)) (all[d] = all[d] || []).push({ n, s: 0 });
+  return Object.entries(all).map(([d, files]) => ({ d, fs: grouped(files) }));
+}
+/* first: called when the newest are known.  These are looked up each time: if one is another than before, so may all others be */
+async function when(first) {
+  const list = media || [], all = list.flatMap(v => (v.group ? v.names.slice(0, 1) : v.names).map(n => `${v.d}/${n}`)), quietly = e => note(`album: series ${e.message}`), look = async part => {
+    for (const [, t, s, n] of await listed('dates=' + part.join(), /^(\d+) (\d+) (\S+)$/gm)) { made[n] = +t; big[n] = +s; }
+  };
+  try {
+    const part = all.slice(0, 40), before = part.map(n => big[n] && [made[n], big[n]].join());
+    if (part.length) await look(part);
+    checked = true;
+    const other = part.filter((n, i) => before[i] && before[i] !== [made[n], big[n]].join());
+    if (other.length) { for (const n of all.slice(40)) { delete made[n]; delete big[n]; delete ways[n]; } for (const n of other) delete ways[n]; }
+    await sorts(list.filter(v => part.includes(`${v.d}/${v.n}`))).catch(quietly);
+    if (first) first();
+    for (let rest = all.slice(40).filter(n => !big[n]); rest.length; rest = rest.slice(40)) await look(rest.slice(0, 40));
+    await sorts(list).catch(quietly);
+    store.set('files', JSON.stringify(Object.fromEntries(all.filter(n => big[n]).map(n => [n, [made[n], big[n], ways[n]]]))));
+  } catch (e) {
+    if (e.message !== 'HTTP 400') throw e;      /* older files on the card */
+    for (const [, t, n] of await listed('dates', /^(\d+) (\S+)$/gm)) made[n] = +t;
+    checked = true;
+    await sorts(list).catch(quietly);
+  }
+}
+async function folders() {      /* like names(), in the form that the list program has */
   const read = async at => { const page = await insist(() => get(at, 20000, { as: 'text' })); if (!/dirlist|class="link"/.test(page)) throw new Error('no folder page'); return inside(page); };
   const out = [];
   for (const { n: d } of await read('/videos/DCIM/')) if (/^\d{3}\w{5}$/.test(d)) out.push({ d, fs: grouped(await read(`/videos/DCIM/${d}/`)) });
@@ -1326,40 +1770,72 @@ const inside = page => page.split(/<tr[\s>]/).flatMap(row => {      /* sizes com
   return name ? [{ n: decodeURIComponent(name[1]).replace(/\/$/, ''), s: Math.round(n * 1024 ** ' KMGT'.indexOf(unit.toUpperCase() || ' ')) }] : [];
 });
 function grouped(files) {      /* G0010004.JPG to G0010033.JPG are one burst or time lapse */
-  const out = [], sets = {}, low = new Set(files.filter(f => /\.LRV$/i.test(f.n)).map(f => f.n.slice(0, 8).toUpperCase()));
+  const out = [], sets = {}, named = x => new Set(files.filter(f => f.n.toUpperCase().endsWith(x)).map(f => f.n.slice(0, 8).toUpperCase())), low = named('.LRV'), small = named('.THM');
   for (const { n, s } of files.sort((a, b) => a.n < b.n ? -1 : 1)) {
     const g = /^G(\d{3})(\d{4})\.JPG$/i.exec(n);
     if (g) {
       const e = sets[g[1]], i = +g[2];
       if (!e) out.push(sets[g[1]] = { n, g: +g[1], b: i, l: i, s, t: 'b', m: [] });
       else { while (++e.l < i) e.m.push(e.l); e.s += s; }
-    } else if (/\.(JPG|MP4)$/i.test(n)) out.push({ n, s, ls: low.has(n.slice(0, 8).toUpperCase()) ? 1 : -1 });
+    } else if (/\.(JPG|MP4)$/i.test(n)) out.push({ n, s, ls: low.has(n.slice(0, 8).toUpperCase()) ? 1 : -1, bare: /4$/.test(n) && !small.has(n.slice(0, 8).toUpperCase()) });
   }
   return out;
 }
-/* the newest shot, next to the shutter */
+/* The newest shot, next to the shutter.  While the live picture is on nothing else is taken from the camera: 32 kB of something else, and its Wi-Fi part
+   lets the pictures wait for 100 ms; only to read the names on a full card takes five seconds then (tried with a real phone).  So the button shows what the
+   live picture showed when the shutter was pressed, and the card is read when the album is opened */
+let glimpse = null, stale = false, snapped = null, eagerly = 0;      /* glimpse: that picture, and the number of shots on the card with it.  stale: there is more on the card than in media */
+try { glimpse = JSON.parse(store.get('last')); } catch { }
+const shots = () => cam ? cam.photos + cam.videos : 0;
 function drawLast() {
-  const v = media && media[0];
-  fill($('#last'), v ? '' : el('i', { html: icon('album') }), v ? el('img', { alt: '', src: thumb(v), onerror: e => { const other = thumb2(v), i = e.target; if (other && !i.dataset.second) { i.dataset.second = 1; i.src = other; } else i.remove(); } }) : '');
+  const v = media && !stale && media[0], url = !v && glimpse && (!cam || glimpse.n === shots()) && glimpse.url, img = (v || url) && el('img', { alt: '' });
+  fill($('#last'), el('i', { html: icon('album') }), img || '');
+  if (url) img.src = url; else if (v) show(img, v);
+}
+function snap() {      /* what is to be seen just now */
+  snapped = player && player.shot ? player.shot().then(b => {
+    if (!b) return null;
+    const c = el('canvas', { width: b.width, height: b.height });
+    c.getContext('2d').drawImage(b, 0, 0);
+    return c.toDataURL('image/jpeg', .75);
+  }).catch(() => null) : null;
+}
+function counted() {      /* the camera counts a shot a moment after it */
+  if (glimpse && glimpse.until > Date.now() && glimpse.n !== shots()) { glimpse.n = shots(); store.set('last', JSON.stringify({ n: glimpse.n, url: glimpse.url })); drawLast(); }
 }
 $('#last').onclick = () => {
   if (cam && cam.rec) return toast('停止錄影後就能看');
-  const v = media && media[0];
+  const v = !stale && media && media[0];
+  eagerly = v ? 0 : Date.now();
+  if (v) lies(v);
   go('album');
   if (v) open(v);
 };
 let asked = 0;
-async function newest(ms) {
-  const me = ++asked, before = media && media[0];
+async function newest(ms, live) {      /* live: the page saw how it was taken */
+  const me = ++asked, before = media && !stale && media[0], mode = cam && cam.mode;
+  stale = true;
+  if (!live) checked = false;      /* another card perhaps, or wiped, with the same names once more */
   await wait(ms);
+  const url = live && snapped ? await snapped : null, keep = PHONE && live && mode > 0 && store.get('keep') === 'on';
+  if (me !== asked) return;
+  snapped = null;
+  if (url) { glimpse = { n: shots(), url, until: Date.now() + 8000 }; store.set('last', JSON.stringify({ n: glimpse.n, url })); }
+  if ($('#album').hidden && !keep && !DEMO) return drawLast();
   for (let i = 0; i < 60 && cam && !cam.linux; i++) await wait(700);
   if (me !== asked || !cam || cam.rec) return;
   try { media = await listMedia(); } catch { return; }
   if (!cam) return;
+  stale = false;
+  const now = Date.now() / 1000 - new Date().getTimezoneOffset() * 60, old = live && before ? media.findIndex(v => v.d === before.d && v.n === before.n) : 0;
+  for (const v of media.slice(0, Math.max(0, old))) {      /* just taken */
+    for (const n of v.names) made[`${v.d}/${n}`] = made[`${v.d}/${n}`] || now;
+    if (v.group) ways[`${v.d}/${v.n}`] = ways[`${v.d}/${v.n}`] || { 1: 11, 2: 9, 3: 10 }[mode];
+  }
   drawLast();
   if (!$('#album').hidden && !picked) drawAlbum();
   const v = media[0];
-  if (PHONE && before && v && v.kind === 'photo' && v.n !== before.n && store.get('keep') === 'on') save([v]);
+  if (keep && v && v.kind === 'photo' && (!before || v.n !== before.n)) save([v]);
 }
 
 /* ---------- sheets ---------- */
@@ -1438,8 +1914,12 @@ function more() {      /* everything else that belongs to the mode the camera is
 }
 
 /* ---------- album ---------- */
-let media = null, kind = 'all', picked = null, viewing = null, reading = 0;      /* picked: the chosen ones while choosing several */
-const size = n => n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+let media = null, kind = 'all', outside = ['all', 0], drawn = [], picked = null, viewing = null, reading = 0;      /* kind: 'lapse' is the folder with the time-lapses.  outside: what was to be seen before, and where.  drawn: what is to be seen.  picked: the chosen ones while choosing several */
+const bytes = v => {      /* 0: not known yet.  Of a group only the first is looked up */
+  const known = v.size ? [] : v.names.map(n => big[`${v.d}/${n}`]).filter(Boolean);
+  return v.size || Math.round(known.reduce((a, b) => a + b, 0) / Math.max(1, known.length) * v.names.length);
+};
+const size = n => !n ? '' : n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n > 1e6 ? Math.round(n / 1e6) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 function sortMedia(list) {
   const out = [], first = {};
   for (const { d, fs } of list) for (const f of fs) {
@@ -1447,86 +1927,232 @@ function sortMedia(list) {
     if (f.g !== undefined) {
       const names = [], gone = new Set((f.m || []).map(Number));
       for (let i = +f.b; i <= +f.l; i++) if (!gone.has(i)) names.push(n.slice(0, 4) + String(i).padStart(4, '0') + n.slice(8));
+      if (f.t === 't') ways[`${d}/${n}`] = 10;
       out.push({ d, n, names, size: +f.s, kind: 'photo', group: f.t === 't' ? 'lapse' : 'burst', key: n.slice(4, 8) });
     } else if (chapter) (first[d + chapter[2]] = first[d + chapter[2]] || []).push({ n, size: +f.s });
-    else out.push({ d, n, names: [n], size: +f.s, low: +f.ls > 0, kind: /\.MP4$/i.test(n) ? 'video' : 'photo', key: n.slice(4, 8) });
+    else out.push({ d, n, names: [n], size: +f.s, low: +f.ls > 0, bare: f.bare, kind: /\.MP4$/i.test(n) ? 'video' : 'photo', key: n.slice(4, 8) });
   }
   for (const v of out) if (v.kind === 'video') for (const c of first[v.d + v.n.slice(4, 8)] || []) { v.names.push(c.n); v.size += c.size; }
   return out.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : a.key < b.key ? 1 : -1);
 }
 async function readAlbum(force) {
-  if (media && !force) return drawAlbum();
-  $('#albumtext').hidden = false;
-  $('#albumtext').textContent = '讀取中…';
-  fill($('#grid'));
+  const me = ++reading, again = () => { if (me === reading && media && !picked) drawAlbum(); }, all = media && !force && !stale, old = media && !force && stale;
+  if (all && (!dates() || media.some(v => born(v)))) {
+    drawAlbum();
+    if (dates() && !(checked && media.every(known))) dated().then(again);
+    return;
+  }
+  if (old) drawAlbum();      /* what was there before is to be seen meanwhile */
+  else {
+    $('#albumtext').hidden = false;
+    $('#albumtext').textContent = '讀取中…';
+    fill($('#grid'));
+    $('#folder').hidden = true;
+    drawn = [];
+  }
+  if (all) return Promise.race([dated().then(again), wait(1500).then(() => { if (dating) again(); })]);
   if (!link) return;
   if (alone) return $('#albumtext').textContent = '連上相機後，這裡會出現相機裡的照片和影片。';
-  if (cam && cam.rec) return $('#albumtext').textContent = '錄影中，停止後就能看相簿。';
+  if (cam && cam.rec) return old || ($('#albumtext').textContent = '錄影中，停止後就能看相簿。');
   picked = null;
   mark();
-  const me = ++reading, slow = setInterval(() => { if (me === reading) $('#albumtext').textContent = cam && !cam.linux ? '相機還在開機，等一下就好…' : '相機正在整理清單，東西多的時候要等一下…'; }, 4000);
+  const slow = setInterval(() => { if (me === reading && !old) $('#albumtext').textContent = cam && !cam.linux ? '相機還在開機，等一下就好…' : '相機正在整理清單，東西多的時候要等一下…'; }, 4000);
   try {
     for (let i = 0; i < 60 && cam && !cam.linux; i++) await wait(700);
     media = await listMedia();
-    if (me === reading) { drawLast(); drawAlbum(); }
-  } catch { if (me === reading) $('#albumtext').textContent = '讀不到相簿。確認相機還開著，再按右上角重新讀取。'; }
+    stale = false;
+    let more = null;
+    if (dates()) await Promise.race([new Promise(yes => { more = dated(yes); more.then(yes); }), wait(media.slice(0, 40).every(known) ? 0 : 4000)]);      /* rather a moment later than a page that jumps */
+    if (me !== reading) return;
+    const at = Date.now() - eagerly < 30000 && !$('#media').open && !$('#album').hidden && media[0];      /* it was asked for */
+    if (at) lies(at);
+    drawLast(); drawAlbum();
+    if (dating) more.then(again);
+    if (at) open(at);
+    eagerly = 0;
+  } catch { if (me === reading && !old) $('#albumtext').textContent = '讀不到相簿。確認相機還開著，再按右上角重新讀取。'; }
   finally { clearInterval(slow); }
 }
 const thumbs = [];
 let working = 0;
 function pump() {
-  while (working < 2 && thumbs.length) {
-    const [img, src] = thumbs.shift(), other = img.dataset.other;
+  while (working < 2 && thumbs.length && !$('#album').hidden) {
+    const img = thumbs.shift();
     if (!img.isConnected) continue;
     working++;
-    img.onload = img.onerror = e => { if (e.type === 'error' && other && img.src !== new URL(other, location).href) { img.src = other; return; } working--; img.onload = img.onerror = null; if (e.type === 'error') img.remove(); pump(); };      /* without a picture the size is enough */
-    img.src = src;
+    show(img, img.of).finally(() => { working--; pump(); });
   }
 }
-const seen = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { seen.unobserve(e.target); thumbs.push([e.target, e.target.dataset.src]); } pump(); }, { rootMargin: '200px' });
-const thumb = (v, n = v.n) => DEMO ? demo.thumb(v, n) : /\.MP4$/i.test(n) ? `/videos/DCIM/${v.d}/${n.replace(/MP4$/i, 'THM')}` : `/gp/gpMediaMetadata?p=/${v.d}/${n}`;
-const thumb2 = v => DEMO || v.kind !== 'video' ? null : `/gp/gpMediaMetadata?p=/${v.d}/${v.n}`;      /* the camera's program takes it out of the film */
+const seen = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { seen.unobserve(e.target); thumbs.push(e.target); } pump(); }, { rootMargin: '200px' });
+const fetched = (img, src) => new Promise((yes, no) => { img.onload = yes; img.onerror = no; img.src = src; });
+async function show(img, v) {      /* the first way that works; without a picture the size is enough */
+  for (const src of [thumb(v), thumb2(v)]) if (src) try { return await fetched(img, src); } catch { }
+  if (v.kind !== 'video' || DEMO) return img.remove();
+  still(v, () => img.isConnected && !(img.closest('#album') || img).hidden && (!player || WIDE.matches)).then(src => fetched(img, src)).catch(() => img.remove());      /* nobody waits for it: it takes two seconds */
+}
+/* While the camera films more than 1080 lines or 120 and more pictures a second it writes no small film beside the big one, and then no small picture either.
+   So a picture of the film itself.  The index at its beginning says where it is.  The second whole one: the first is three times as big */
+const stills = new Map((() => { try { return JSON.parse(store.get('stills')) || []; } catch { return []; } })());
+let drawing = Promise.resolve();      /* one after the other: each is half a MB */
+const still = (v, wanted, piece = 32768, pause = 60) => drawing = drawing.catch(() => { }).then(async () => {
+  const name = `${v.d}/${v.n}`, kept = new Map();
+  if (stills.has(name)) return stills.get(name);
+  const read = async (a, n) => {      /* in small pieces with a rest between them, so that a live picture gets through */
+    const parts = [];
+    for (let i = 0, k; i < n; i += k) {
+      if (cam && cam.rec || !wanted()) throw new Error('not now');
+      if (i && player) await wait(pause);
+      k = Math.min(n - i, player ? 4096 : piece);
+      parts.push(new Uint8Array(await get('/videos/DCIM/' + name, 15000, { init: { headers: { Range: `bytes=${a + i}-${a + i + k - 1}` } } })));
+    }
+    return join(...parts);
+  };
+  const need = async (a, n) => {      /* from pieces of 8 kB */
+    const out = new Uint8Array(n);
+    for (let i = Math.floor(a / 8192); i * 8192 < a + n; i++) {
+      if (!kept.has(i)) kept.set(i, await read(i * 8192, 8192));
+      const from = Math.max(a, i * 8192);
+      out.set(kept.get(i).subarray(from - i * 8192, a + n - i * 8192), from - a);
+    }
+    return out;
+  };
+  const four = (b, i) => (b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) >>> 0, num = async a => four(await need(a, 4), 0), at = {};
+  const walk = async (a, end) => {
+    while (a < end && !at.all) {
+      const h = await need(a, 16), kind = String.fromCharCode(...h.subarray(4, 8)), n = four(h, 0) === 1 ? four(h, 8) * 2 ** 32 + four(h, 12) : four(h, 0);
+      if (n < 8) return;
+      if (/^(moov|trak|mdia|minf|stbl)$/.test(kind)) await walk(a + 8, a + n); else at[kind] = a + 8;
+      if (kind === 'stbl' && at.stss) at.all = true;      /* the sound has none */
+      a += n;
+    }
+  };
+  await walk(0, Infinity);
+  if (!at.stss || !at.stco || await num(at.stsz + 8) !== await num(at.stco + 4)) throw new Error('index');
+  const k = await num(at.stss + 8 + 4 * Math.min(1, await num(at.stss + 4) - 1)) - 1, d = await read(await num(at.stco + 8 + 4 * k), await num(at.stsz + 12 + 4 * k)), nal = [];
+  for (let i = 0; i + 4 < d.length; i += 4 + four(d, i)) nal.push(d.subarray(i + 4, i + 4 + four(d, i)));
+  const about = await need(at.stsd, 400), i = String.fromCharCode(...about).indexOf('avcC') + 4, long = about[i + 6] << 8 | about[i + 7], sps = about.subarray(i + 8, i + 8 + long), rest = about.subarray(i + 9 + long);
+  const { what, shot } = K.opener()([sps, rest.subarray(2, 2 + (rest[0] << 8 | rest[1])), ...nal], 0), f = await seeable(what, shot), c = el('canvas', { width: 320, height: Math.round(320 * what.h / what.w) });
+  c.getContext('2d').drawImage(f, 0, 0, c.width, c.height);
+  if (f.close) f.close();
+  const url = c.toDataURL('image/jpeg', .75);
+  stills.set(name, url);
+  store.set('stills', JSON.stringify([...stills].slice(-60)));
+  return url;
+});
+const seeable = (what, shot) => new Promise((yes, no) => {      /* one picture, decoded */
+  setTimeout(no, 8000, new Error('slow'));
+  if (coded) {
+    const d = new VideoDecoder({ output: yes, error: no });
+    d.configure({ codec: what.codec, codedWidth: what.w, codedHeight: what.h, description: avcC(what.sps, what.pps) });
+    d.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, data: packed(shot.nal) }));
+    return d.flush().then(() => d.close(), no);
+  }
+  const v = el('video', { playsinline: true, muted: true }), src = new Source();
+  Object.assign(v, { muted: true, disableRemotePlayback: true, onloadeddata: () => yes(v), onerror: () => no(new Error('player')) });
+  src.addEventListener('sourceopen', () => {
+    const b = src.addSourceBuffer(`video/mp4; codecs="${what.codec}"`), next = [() => b.appendBuffer(fragment(1, 0, [{ ...shot, len: 3003 }])), () => src.endOfStream()];
+    b.addEventListener('updateend', () => { if (next.length) next.shift()(); });
+    b.appendBuffer(opening(what, what.pps));
+  }, { once: true });
+  v.src = URL.createObjectURL(src);
+});
+const thumb = (v, n = v.n) => DEMO ? demo.thumb(v, n) : /\.MP4$/i.test(n) ? v.bare ? null : `/videos/DCIM/${v.d}/${n.replace(/MP4$/i, 'THM')}` : `/gp/gpMediaMetadata?p=/${v.d}/${n}`;
+const thumb2 = v => DEMO || v.kind !== 'video' || v.bare ? null : `/gp/gpMediaMetadata?p=/${v.d}/${v.n}`;      /* the camera's program takes it out of the film */
 const file = (v, n) => DEMO ? demo.file(v, n) : `/videos/DCIM/${v.d}/${n}`;
-const shownMedia = () => (media || []).filter(v => kind === 'all' || v.kind === kind);
+const born = (v, n = v.names[0]) => DEMO ? demo.born(n) : made[`${v.d}/${n}`] || 0;
+const unset = t => t < Date.UTC(2012, 9) / 1000 || t > Date.now() / 1000 + 2 * 86400;      /* without its battery the camera's clock begins again with 1 January 2012, and there was no HERO3 yet */
+function day(t) {
+  const d = new Date(t * 1000);
+  return unset(t) ? '日期不明' : `${d.getUTCFullYear() === new Date().getFullYear() ? '' : d.getUTCFullYear() + ' 年 '}${d.getUTCMonth() + 1} 月 ${d.getUTCDate()} 日`;
+}
+function byDay(list) {      /* in the order of the numbers, which is the order in which they were taken, also when the clock was wrong */
+  const known = list.some(v => born(v)), days = [];
+  for (const v of list) {
+    const name = known && (born(v) || !dating) ? day(born(v)) : '';
+    if (!days.length || days.at(-1).name !== name) days.push({ name, all: [] });
+    days.at(-1).all.push(v);
+  }
+  return days;
+}
+/* The time-lapses lie in a folder of their own, because each of them is hundreds of photos of the same thing */
+const lies = v => { if (lapsed(v)) kind = 'lapse'; else if (kind === 'lapse') kind = 'all'; };
+function enter(inside) {
+  const e = $('#album'), now = kind;
+  if (inside) outside = [now, e.scrollTop];
+  kind = inside ? 'lapse' : outside[0];
+  picked = null;
+  drawAlbum();
+  e.scrollTop = inside ? 0 : outside[1];
+}
+function drawFolder(series, inside) {
+  const e = $('#folder'), v = series[0];
+  e.hidden = inside || kind === 'video' || !v;
+  if (!v) return;
+  if (e.of !== v) {
+    const img = el('img', { alt: '' });
+    img.of = e.of = v;
+    seen.observe(img);
+    fill(e, el('i', { class: 'pile' }, img), el('span', {}, '縮時', el('small')), el('i', { html: icon('next') }));
+    e.onclick = () => enter(true);
+  }
+  $('small', e).textContent = `${series.length} 組，共 ${series.reduce((n, x) => n + x.names.length, 0)} 張`;
+}
 function drawAlbum() {
-  const list = shownMedia(), count = k => media.filter(v => k === 'all' || v.kind === k).length;
-  fill($('#filter'), [['all', '全部'], ['video', '影片'], ['photo', '照片']].map(([k, n]) => el('button', { class: 'chip', 'aria-pressed': kind === k, onclick: () => { kind = k; drawAlbum(); } }, `${n} ${count(k)}`)));
-  $('#albumtext').hidden = list.length > 0;
+  const series = media.filter(lapsed), rest = media.filter(v => !lapsed(v));
+  if (!series.length && kind === 'lapse') kind = 'all';
+  const inside = kind === 'lapse', of = k => rest.filter(v => k === 'all' || v.kind === k), list = drawn = inside ? series : of(kind), count = k => of(k).length;
+  $('#album').classList.toggle('inside', inside);
+  $('#album h2').textContent = inside ? '縮時' : '相簿';
+  $('#leavealbum').setAttribute('aria-label', inside ? '回到相簿' : '回到拍攝');
+  drawFolder(series, inside);
+  fill($('#filter'), inside ? '' : [['all', '全部'], ['video', '影片'], ['photo', '照片']].map(([k, n]) => el('button', { class: 'chip', 'aria-pressed': kind === k, onclick: () => { kind = k; drawAlbum(); } }, `${n} ${count(k)}`)));
+  $('#albumtext').hidden = list.length > 0 || !$('#folder').hidden;
   $('#albumtext').textContent = media.length ? '這裡沒有。' : '還沒有東西。回到拍攝，按下快門試試。';
-  fill($('#grid'), list.map(v => {
-    const img = el('img', { alt: '', 'data-src': thumb(v), 'data-other': thumb2(v) });
+  const shot = v => {
+    const about = [v.kind === 'video' ? size(bytes(v)) : v.group ? `${v.names.length} 張` : '', el('i', { html: icon(lapsed(v) ? 'lapse' : v.group ? 'burst' : v.kind) })];
+    if (v.tile) {      /* the same as before: its picture stays */
+      const img = v.tile.querySelector('img');
+      renew(v.tile.lastChild, ...about);
+      if (img && !img.src) seen.observe(img);
+      return v.tile;
+    }
+    const img = el('img', { alt: '' });
+    img.of = v;
     let timer = 0, long = false;      /* a long press starts choosing several, like in every gallery */
     seen.observe(img);
-    return el('button', { class: 'shot', 'aria-label': `${v.kind === 'video' ? '影片' : '照片'} ${v.n}`,
+    return v.tile = el('button', { class: 'shot', 'aria-label': `${v.kind === 'video' ? '影片' : '照片'} ${v.n}`,
       onclick: () => { if (!long) if (picked) toggle(v); else open(v); }, oncontextmenu: e => { if (long) e.preventDefault(); },
       onpointerdown: () => { long = false; clearTimeout(timer); timer = setTimeout(() => { long = true; picked = picked || new Set(); toggle(v); }, 450); },
       onpointerup: () => clearTimeout(timer), onpointerleave: () => clearTimeout(timer), onpointercancel: () => clearTimeout(timer),
-    }, img, el('span', {}, v.kind === 'video' ? size(v.size) : v.group ? `${v.names.length} 張` : '', el('i', { html: icon(v.group || v.kind) })));
-  }));
+    }, img, el('span', {}, ...about));
+  };
+  fill($('#grid'), byDay(list).map(({ name, all }) => el('section', {}, name ? el('h3', {}, name, name === '日期不明' ? el('small', {}, '相機的時鐘那時還沒設定。連上這個 App 就會自動對時') : null) : null, el('div', { class: 'shots' }, all.map(shot)))));
   mark();
 }
 function toggle(v) { if (!picked.delete(v)) picked.add(v); mark(); }
 function mark() {
-  const list = shownMedia(), all = picked ? list.filter(v => picked.has(v)) : [], n = all.reduce((x, v) => x + v.names.length, 0), whole = all.length === list.length;
-  [...$('#grid').children].forEach((e, i) => picked ? e.setAttribute('aria-pressed', picked.has(list[i])) : e.removeAttribute('aria-pressed'));
+  const list = drawn, all = picked ? list.filter(v => picked.has(v)) : [], n = all.reduce((x, v) => x + v.names.length, 0), whole = all.length === list.length;
+  $('#grid').querySelectorAll('.shot').forEach((e, i) => picked ? e.setAttribute('aria-pressed', picked.has(list[i])) : e.removeAttribute('aria-pressed'));
   $('#pick').hidden = !list.length;
   $('#pick').textContent = picked ? '取消' : '選取';
   $('#bulk').hidden = !picked;
+  $('#folder').disabled = !!picked;
   if (!picked) return;
   const get = button(PHONE ? '存到手機' : '下載', () => { save(all); picked = null; mark(); }, 'main small'), bin = button('刪除', () => sure(`刪除 ${n} 個檔案？`, '從記憶卡刪掉就救不回來了。', '刪除', () => remove(all)), 'small');
   get.disabled = bin.disabled = !n;
-  renew($('#bulk'), el('p', {}, n ? `${n} 個，${size(all.reduce((x, v) => x + v.size, 0))}` : '點選要的照片和影片'), button(whole ? '全不選' : '全選', () => { picked = new Set(whole ? [] : list); mark(); }, 'small'), get, bin);
+  renew($('#bulk'), el('p', {}, n ? [`${n} 個`, ...all.every(bytes) ? [size(all.reduce((x, v) => x + bytes(v), 0))] : []].join('，') : '點選要的照片和影片'), button(whole ? '全不選' : '全選', () => { picked = new Set(whole ? [] : list); mark(); }, 'small'), get, bin);
 }
 $('#pick').onclick = () => { picked = picked ? null : new Set(); mark(); };
 function open(v, k = 0) {
-  const d = $('#media'), src = file(v, v.names[k]), many = v.names.length > 1, list = shownMedia(), at = list.indexOf(v), near = n => at >= 0 && list[at + n];
+  const d = $('#media'), src = file(v, v.names[k]), many = v.names.length > 1, list = drawn.includes(v) ? drawn : media, at = list.indexOf(v), near = n => at >= 0 && list[at + n];
   viewing = n => { const w = near(n); if (w) open(w); };
   const stage = v.kind === 'video' ? el('video', { controls: true, playsinline: true, autoplay: true, src: v.low && !k ? src.replace(/MP4$/i, 'LRV') : src }) : el('img', { alt: v.names[k], src, draggable: 'false' });
-  const when = el('small', {}, size(v.size)), side = (n, name, i) => near(n) ? el('button', { class: 'side ' + i, 'aria-label': name, html: icon(i), onclick: () => viewing(n) }) : null;
-  if (!DEMO) fetch(src, { method: 'HEAD' }).then(r => { const t = Date.parse(r.headers.get('last-modified')); if (t > Date.UTC(2012)) when.textContent = `${new Date(t).toLocaleString('zh-TW', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })}　${size(v.size)}`; }).catch(() => { });
+  const facts = el('small'), say = t => { facts.textContent = (t ? unset(t) ? '日期不明　' : `${new Date(t * 1000).toLocaleString('zh-TW', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })}　` : '') + size(bytes(v)); }, side = (n, name, i) => near(n) ? el('button', { class: 'side ' + i, 'aria-label': name, html: icon(i), onclick: () => viewing(n) }) : null;
+  say(born(v, v.names[k]));
+  if (!DEMO && !born(v, v.names[k])) fetch(src, { method: 'HEAD' }).then(r => say(Date.parse(r.headers.get('last-modified')) / 1000 || 0)).catch(() => { });
   let x = 0, y = 0;
   const swipe = v.kind === 'video' ? {} : { onpointerdown: e => { x = e.clientX; y = e.clientY; }, onpointerup: e => { const a = e.clientX - x, b = e.clientY - y; if (Math.abs(a) > 50 && Math.abs(a) > 2 * Math.abs(b)) viewing(a < 0 ? 1 : -1); } };
-  fill(d, el('div', { class: 'bar' }, el('button', { class: 'round', 'aria-label': '關閉', html: icon('close'), onclick: () => d.close() }), el('p', {}, v.names[k], el('br'), when)),
+  fill(d, el('div', { class: 'bar' }, el('button', { class: 'round', 'aria-label': '關閉', html: icon('close'), onclick: () => d.close() }), el('p', {}, v.names[k], el('br'), facts)),
     el('div', { class: 'stage', ...swipe }, stage, side(-1, '上一個', 'back'), side(1, '下一個', 'next')),
     el('div', { class: 'tools' },
       many ? v.kind === 'video' ? el('div', { class: 'chips', style: 'width:100%;justify-content:center' }, v.names.map((n, i) => el('button', { class: 'chip', 'aria-pressed': i === k, onclick: () => open(v, i) }, `第 ${i + 1} 段`)))
@@ -1546,7 +2172,9 @@ async function save(list) {
     for (const v of list) for (const n of v.names) { const a = el('a', { href: file(v, n), download: n }); document.body.append(a); a.click(); a.remove(); await wait(700); }
     return;
   }
-  try { await app('save?' + list.flatMap(v => v.names.map(n => `${v.d}/${n}`)).join(',')); } catch { return toast('沒有開始存，再試一次'); }
+  if (!DEMO) await Promise.race([sorts(list).catch(() => { }), wait(3000)]);      /* into which of the two folders */
+  const all = list.flatMap(v => v.names.map(n => `${lapsed(v) ? 'lapse:' : ''}${v.d}/${n}`));
+  try { for (let i = 0; i < all.length; i += 500) await app('save?' + all.slice(i, i + 500).join(',')); } catch { return toast('沒有開始存，再試一次'); }
   if ($('#album').hidden || $('#media').open) toast(`存到手機：${list.length === 1 ? list[0].n : list.length + ' 個'}`);      /* the album shows it at the bottom */
   watchSaving();
 }
@@ -1555,13 +2183,13 @@ async function watchSaving() {
   following = true;
   try { do { await wait(saving ? 400 : 0); saving = (await app('state')).save; drawSaving(); } while (saving && saving.busy); } catch { }
   following = false;
-  if (saving && !saving.busy && saving.of && $('#album').hidden) toast(saving.bad ? `有 ${saving.bad} 個沒存成功，可以再按一次` : `存好了，在手機相簿的 HERO3 資料夾`);
+  if (saving && !saving.busy && saving.of && $('#album').hidden) toast(saving.bad ? `有 ${saving.bad} 個沒存成功，可以再按一次` : `存好了，在手機相簿的「${saving.where}」資料夾`);
 }
 function drawSaving() {
   const s = saving, e = $('#saving');
   e.hidden = !s;
   if (s) renew(e, s.busy ? [el('p', {}, s.waiting ? '錄影中，停止後會繼續存' : `存到手機 ${s.now}／${s.of}　${Math.round(s.part * 100)}%${s.rate ? `　每秒 ${size(s.rate)}` : ''}`, el('progress', { max: 1, value: s.part })), button('停止', () => app('stop'), 'small')]
-    : [el('p', {}, s.bad ? `${s.of > s.bad ? `存好 ${s.of - s.bad} 個，` : ''}${s.bad} 個沒存成功${s.full ? '。手機空間不夠，或沒有允許存檔' : ''}` : `存好 ${s.of} 個`), s.of > s.bad ? button('分享', () => app('share'), 'main small') : null, button('關閉', () => { app('done').catch(() => { }); saving = null; drawSaving(); }, 'small')]);
+    : [el('p', {}, s.bad ? `${s.of > s.bad ? `存好 ${s.of - s.bad} 個，` : ''}${s.bad} 個沒存成功${s.full ? '。手機空間不夠，或沒有允許存檔' : ''}` : `存好 ${s.of} 個，在手機相簿的「${s.where}」`), s.of > s.bad ? button('分享', () => app('share'), 'main small') : null, button('關閉', () => { app('done').catch(() => { }); saving = null; drawSaving(); }, 'small')]);
 }
 async function remove(list) {
   if (!cam || cam.rec) return toast('錄影中不能刪除，先停止錄影');
@@ -1572,6 +2200,7 @@ async function remove(list) {
       const p = `${v.d}/${n}`;
       try { if ((await ask(`camera/${v.group ? 'DG' : 'DF'}=${hex(p.length)}${p}`, 20000))[0] !== 0) bad++; } catch { bad++; }
     }
+    for (const n of v.names) for (const x of [made, big, ways]) delete x[`${v.d}/${n}`];
   }
   if ($('#media').open) $('#media').close();
   picked = null;
@@ -1581,7 +2210,7 @@ async function remove(list) {
 }
 $('#reload').innerHTML = icon('again');
 $('#leavealbum').innerHTML = icon('back');
-$('#leavealbum').onclick = () => go('shoot');
+$('#leavealbum').onclick = () => kind === 'lapse' ? enter(false) : go('shoot');
 $('#reload').onclick = () => readAlbum(true);
 
 /* ---------- colour looks ---------- */
@@ -1706,7 +2335,6 @@ function unpack(r) {
 }
 const graded = o => grader(LOOKS[o.id], Object.fromEntries(['strength', ...BY_HAND].map(k => [k, o[k] / 100])));
 const inUse = () => unpack(link && link.live);
-const lookName = r => { const o = unpack(r); return o ? LOOKS[o.id].name : '相機原本的'; };
 
 /* In the camera a colour goes through a cube of 16 x 16 x 16 entries, then through this tone curve: 17 points of 1023, without and with Protune */
 const LINE = [0, 66, 134, 203, 277, 361, 440, 514, 587, 655, 721, 781, 839, 892, 940, 983, 1023], RAW = [0, 165, 269, 356, 438, 520, 589, 651, 709, 762, 810, 854, 895, 931, 965, 995, 1023];
@@ -1716,41 +2344,88 @@ function cube(base, f) {      /* the camera's own 4096 entries, three times ten 
   const see = Array.from({ length: 1024 }, (_, i) => along(LINE, i / 1023)), ten = v => Math.round(back(LINE, v) * 1023);
   return Uint32Array.from(base, v => { const [r, g, b] = f(see[v & 1023], see[v >> 10 & 1023], see[v >> 20 & 1023]); return (ten(r) | ten(g) << 10 | ten(b) << 20 | v >>> 30 << 30) >>> 0; });
 }
-const CUBE = 17536, TABLES = [['t0', 'base', 0], ['t1', 'base', 1], ['t3', 'base', 3], ['th', 'baseh', 0]];      /* name in api.sh, file, which one in it */
-const tell = (what, ms) => DEMO ? demo.ask(what) : get(way(what), ms);
+/* A look is used at once: the program on the card writes it into the camera's memory, where films, photos and the live picture get their colours from
+   (firmware/src/live.c).  A moment after the last change it is kept on the card too, for the next starts */
+const CUBE = 17536, TABLES = [0, 1, 3];      /* which of the camera's five.  The others are the same; photos at high ISO go another way and keep its colours */
+const tell = async (what, ms) => DEMO ? demo.ask(what) : new Uint8Array(await get(way(what), ms));      /* does not wait for its turn */
 const insist = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i > 1 || /HTTP 4/.test(e.message)) throw e; await wait(600 + i * 900); } };      /* the camera starts its web server anew with the first live picture */
-async function sendCubes(f, told) {
-  const own = {};      /* the camera's own cubes, which it keeps on the card for this */
-  for (const [name, n] of [['base', 5], ['baseh', 1]]) {
-    own[name] = DEMO ? demo.cubes(n) : await insist(() => get('/videos/h3b/' + name, 20000));
-    if (own[name].byteLength !== n * CUBE) throw new Error('HTTP 404');
-  }
-  const parts = [];
-  for (const [name, file, n] of TABLES) {
-    const b = new Uint8Array(cube(new Uint32Array(own[file], n * CUBE + 128, 4096), f).buffer);
-    for (let i = 0; i < 8; i++) parts.push(`put=${name}.${i}=` + btoa(String.fromCharCode(...b.subarray(i * 2048, i * 2048 + 2048))).replace(/\+/g, '-').replace(/\//g, '_'));
+async function news() { const h = DEMO ? demo.hello() : await get(API, 15000, { as: 'json' }); if (h.h3b && link) Object.assign(link, h); }
+let stock = null, fine = null, next = null, dressing = null, keeping = 0, trouble = '';      /* stock: the camera's own tables.  fine: the lines for its own processing, from the card.  next: what it is to wear */
+const BAD = { base: '相機原本的色彩還沒存到記憶卡。把相機關機再打開一次', 'HTTP 404': '記憶卡裡少了檔案。用電腦把 sdcard 資料夾重新複製一次', 'HTTP 409': '相機沒有接受，再選一次', 'HTTP 403': '相機剛才重新開機過，重新連線中…' };
+async function supplies() {
+  for (let i = 0; i < 9 && link && !link.base; i++) { if (i) await wait(700); await news().catch(() => { }); }      /* at its start the camera is still at it */
+  if (!link || !link.base) throw new Error('base');
+  if (!stock) { const b = DEMO ? demo.cubes(5) : await insist(() => get('/videos/h3b/base', 20000)); if (b.byteLength !== 5 * CUBE) throw new Error('HTTP 404'); stock = b; }
+  if (!fine) fine = DEMO ? [] : (await insist(() => get('/videos/h3b/fine.txt', 8000, { as: 'text' }))).split(/\r?\n/);
+}
+async function tables(f) {      /* the camera's own with f behind them */
+  const out = new Uint8Array(3 * CUBE);
+  for (const [i, n] of TABLES.entries()) {
+    out.set(new Uint8Array(stock, n * CUBE, CUBE), i * CUBE);
+    out.set(new Uint8Array(cube(new Uint32Array(stock, n * CUBE + 128, 4096), f).buffer), i * CUBE + 128);
     await wait(0);
   }
-  await insist(() => tell('look=new', 10000));
-  const all = parts.length;
-  let bad = null;
-  await Promise.all([1, 2, 3].map(async () => {      /* three at a time: the camera needs a moment for each */
-    for (let p; !bad && (p = parts.shift());) try { await insist(() => tell(p, 10000)); told(1 - parts.length / all); } catch (e) { bad = e; }
-  }));
-  if (bad) throw bad;
+  return out;
 }
-async function applyLook(o, told) {      /* -> 'live', or 'restart' when the camera takes it only at its next start */
-  const name = recipe(o), end = `,${o.lift + 4},${o.sharp + 4},${o.noise + 2},${name}`, began = Date.now(), saved = link.look && unpack(link.look);
-  let how = saved && colours(link.look) === colours(name) ? 'same' : 'own', got;
-  if (how === 'same') try { got = await ask('look=same' + end, 30000); } catch (e) { if (e.message !== 'HTTP 404') throw e; how = 'own'; }
-  if (how === 'own') await sendCubes(graded(o), told);
-  told(1);
-  got = new TextDecoder().decode(got || await ask('look=' + how + end, 30000)).trim();
-  note(`look ${name}: ${how}, ${got} after ${((Date.now() - began) / 1000).toFixed(1)} s`);
-  await news();
-  return got;
+async function dress(o) {
+  const name = recipe(o), parts = [`light${o.lift + 4}`, `sharp${o.sharp + 4}`, `noise${o.noise + 2}`, 'end'];
+  if (DEMO) { await wait(90); demo.wear(name); link.live = name; return; }
+  const head = new TextEncoder().encode(`${name}\n${fine.filter(l => parts.includes(l.split(' ')[0])).map(l => l.slice(l.indexOf(' ') + 1) + '\n').join('')}\n`);
+  const body = link.live && colours(link.live) === colours(name) ? head : join(head, await tables(graded(o)));
+  await get(door() + '/look', 9000, { init: { method: 'POST', body } });
+  link.live = name;
 }
-async function news() { const h = DEMO ? demo.hello() : await get(API, 15000, { as: 'json' }); if (h.base !== undefined && link) Object.assign(link, h); }
+function wear(o) {      /* only the newest wish counts */
+  next = { ...o };
+  clearTimeout(keeping);
+  return dressing = dressing || (async () => {
+    const began = Date.now();
+    let n = 0;
+    try {
+      await null;
+      while (next && link) { const o = next; next = null; await supplies(); await insist(() => dress(o)); trouble = ''; n++; if (toning) toning.label(); }
+      if (link) { note(`look ${link.live}: ${n > 1 ? n + ' times, ' : ''}${Date.now() - began} ms`); keeping = setTimeout(keep, 1200); }
+    } catch (e) {
+      next = null;
+      trouble = BAD[e.message] || '相機沒有回應，再選一次';
+      note(`look: ${e.message}`);
+      if (e.message === 'HTTP 403') anew = true;
+      if (!toning) toast(trouble);
+    } finally { dressing = null; if (toning) toning.label(); }
+  })();
+}
+let tries = 0;
+async function keep() {      /* on the card, for the next starts */
+  const name = link && link.live, o = unpack(name);
+  clearTimeout(keeping);
+  if (!o || !cam || link.look === name) return;
+  if (cam.rec || dressing || firing) { keeping = setTimeout(keep, 3000); return; }
+  const how = link.look && colours(link.look) === colours(name) ? 'same' : 'own', began = Date.now();
+  try {
+    await order(`look=${how},${o.lift + 4},${o.sharp + 4},${o.noise + 2},${name}`, 30000, tell);
+    link.look = name;
+    tries = 0;
+    myLooks();
+    mine.card = name;
+    store.set('looks', JSON.stringify(mine));
+    note(`look ${name}: kept, ${how}, ${Date.now() - began} ms`);
+  } catch (e) {
+    note(`look: not kept, ${e.message}`);
+    if (e.message === 'HTTP 404' && how === 'same' && link) link.look = '';      /* its tables are gone from the card */
+    if (e.message === 'HTTP 409' && how === 'own' && link && cam && !cam.rec) link.live = '';      /* the program was started again and has no tables */
+    if (++tries < 4 && link) { if (link.live) keeping = setTimeout(keep, 4000); else wear(o); }
+    else if (e.message === 'HTTP 500') toast('濾鏡已經套用，但寫不進記憶卡，關機後會不見。檢查卡上的防寫開關');
+  }
+  if (toning) toning.label();
+}
+async function attire() {      /* the camera wears what was chosen last, also when it has started without it */
+  if (!pushed() && !DEMO || link.use === 'compare') return;
+  const kept = unpack(link.look) && link.look, name = kept || recipe(fresh('std'));
+  for (let i = 0; i < 900 && cam && (cam.rec || firing); i++) await wait(1000);
+  if (!cam || !link || toning || dressing || link.live === name) return;
+  await wear(unpack(name));
+  if (!kept && link && link.live === name && !DEMO) toast('影片和照片換成新的「預設」色彩了。按「濾鏡」可以換別的');
+}
 
 /* what is shown on the screen: a grid of n x n x n colours, red slowest, 0..255 */
 function through(d, t, n) {      /* d: picture data.  Between the grid's points along the tetrahedron that keeps greys grey */
@@ -1783,56 +2458,8 @@ function plainGrid(n, active, raw) {      /* what the lens saw, for every colour
 }
 const gridFor = (plain, f, raw) => Float32Array.from(plain.flatMap(c => { const y = f ? f(...c) : c; return raw ? y.map(v => along(RAW, back(LINE, v)) * 255) : y.map(v => v * 255); }));
 
-/* shows a picture in other colours.  The graphics chip looks each point up in the grid; without one it is done by hand, in a smaller picture */
-function brush(c) {
-  const gl = c.getContext('webgl2', { alpha: false, antialias: false });
-  if (!gl) {
-    const g = c.getContext('2d', { willReadFrequently: true });
-    return (from, w, h, grid, n) => {
-      const x = Math.min(432, w), y = Math.round(x * h / w);
-      if (c.width !== x || c.height !== y) { c.width = x; c.height = y; }
-      g.drawImage(from, 0, 0, x, y);
-      const d = g.getImageData(0, 0, x, y);
-      through(d.data, grid, n);
-      g.putImageData(d, 0, 0);
-    };
-  }
-  const p = gl.createProgram();
-  for (const [type, text] of [[gl.VERTEX_SHADER, `out vec2 at; void main() { at = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(at * 2. - 1., 0, 1); at.y = 1. - at.y; }`],      /* the same as through() */
-    [gl.FRAGMENT_SHADER, `uniform sampler2D film; uniform sampler3D grid; in vec2 at; out vec4 o;
-      vec3 look(vec3 q) { return texelFetch(grid, ivec3(q), 0).rgb; }
-      void main() {
-        float m = float(textureSize(grid, 0).x - 1);
-        vec3 c = texture(film, at).bgr * m, b = min(floor(c), m - 1.), f = c - b, g = step(f.yzx, f), l = 1. - g;
-        float big = max(f.x, max(f.y, f.z)), least = min(f.x, min(f.y, f.z)), middle = f.x + f.y + f.z - big - least;
-        o = vec4((look(b) * (1. - big) + look(b + min(g, l.zxy)) * (big - middle) + look(b + max(g, l.zxy)) * (middle - least) + look(b + 1.) * least) / 255., 1);
-      }`]]) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, '#version 300 es\nprecision highp float; precision highp sampler3D;\n' + text);
-    gl.compileShader(s);
-    gl.attachShader(p, s);
-  }
-  gl.linkProgram(p);
-  gl.useProgram(p);
-  for (const [unit, kind, how] of [[1, gl.TEXTURE_3D, gl.NEAREST], [0, gl.TEXTURE_2D, gl.LINEAR]]) {
-    gl.activeTexture(gl.TEXTURE0 + unit);
-    gl.bindTexture(kind, gl.createTexture());
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(kind, k, how);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(kind, k, gl.CLAMP_TO_EDGE);
-  }
-  gl.uniform1i(gl.getUniformLocation(p, 'grid'), 1);
-  let had = null;
-  return (from, w, h, grid, n) => {
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
-    if (grid !== had) { gl.activeTexture(gl.TEXTURE1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB32F, n, n, n, 0, gl.RGB, gl.FLOAT, had = grid); gl.activeTexture(gl.TEXTURE0); }
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
-}
-
-/* mine: how every look was adjusted, {now: 'film', card: what the camera keeps, knob: the one at hand, film: recipe}.  toning: the looks are open.
-   sending: how much has gone to the camera, 0..1.  tried: it was restarted for its cubes */
-let mine = null, toning = null, sending = 0, tried = false;
+/* mine: how every look was adjusted, {now: 'film', card: what the camera keeps, knob: the one at hand, film: recipe}.  toning: the looks are open */
+let mine = null, toning = null;
 function myLooks() {
   if (!mine) {
     try { mine = JSON.parse(store.get('looks')); } catch { }
@@ -1843,24 +2470,123 @@ function myLooks() {
   if (!KNOBS[mine.knob]) mine.knob = 'contrast';
 }
 const told100 = (k, v) => (v > 0 && k !== 'strength' ? '+' : '') + String(v).replace('-', '−');
-function openLook() {      /* takes the place of the numbers and shortcuts.  The live picture shows at once what the look would make of it */
+/* A ruler that runs under a red line.  Pull it sideways, push it on, tap a place, or use the wheel or the arrow keys.  turned(v) hears every new
+   value.  Every fifth line is a long one: ten more, or the next step where there are only a few */
+function ruler(turned) {
+  const GAP = 8, c = el('canvas', { 'aria-hidden': 'true' }), input = el('input', { type: 'range', step: 1 }), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let low = 0, high = 100, own = 0, step = 4, pos = 0, value = 0, hold = null, run = 0, spun = 0;      /* step: from one value to the next, pos: how far the ruler has run, in px */
+  const at = v => (v - low) * step, near = p => Math.min(high, Math.max(low, Math.round(p / step) + low));
+  const snag = () => step < GAP && own > low && own < high ? 10 : 0;      /* a finger finds the look's own value more easily */
+  const tight = p => { const d = p - at(own); return Math.abs(d) <= snag() ? at(own) : p - Math.sign(d) * snag(); }, loose = p => p + Math.sign(p - at(own)) * snag();
+  function draw() {
+    const k = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, W = Math.round(w * k), H = Math.round(h * k), g = c.getContext('2d');
+    if (!W || !H) return;
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    g.clearRect(0, 0, W, H);
+    const line = (x, tall, wide) => { wide = Math.max(1, Math.round(wide * k)); g.fillRect(Math.round((w / 2 + x - pos) * k - wide / 2), Math.round((h - tall) / 2 * k), wide, Math.round(tall * k)); };
+    g.fillStyle = '#6b6f74';
+    for (let i = Math.max(0, Math.ceil((pos - w / 2) / GAP)), end = Math.min(at(high), pos + w / 2); i * GAP <= end; i++) {
+      g.globalAlpha = 1 - (Math.abs(i * GAP - pos) / w * 2) ** 2 * .9;
+      line(i * GAP, h * (i % 5 ? .34 : .6), 1.4);
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = '#ff4a3d';
+    line(pos, h * .96, 3);
+  }
+  function set(p, tell) {
+    pos = p;
+    if (tell && near(p) !== value) { input.value = value = near(p); turned(value); }
+    draw();
+  }
+  function roll(goal, tell) {      /* runs on to a value and stops there */
+    cancelAnimationFrame(run);
+    const from = pos, began = performance.now(), go = now => {
+      const left = calm.matches ? 0 : (from - goal) * Math.exp((began - now) / 85);
+      run = Math.abs(left) < .4 ? 0 : requestAnimationFrame(go);
+      set(run ? goal + left : goal, tell);
+    };
+    go(began);
+  }
+  c.onpointerdown = e => {
+    if (e.button || hold) return;
+    hold = { id: e.pointerId, x: e.clientX, from: loose(pos), far: false, caught: run > 0, trail: [[e.timeStamp, e.clientX]] };
+    cancelAnimationFrame(run); run = 0;
+    c.setPointerCapture(e.pointerId);
+    input.focus({ preventScroll: true });
+  };
+  c.onpointermove = e => {
+    if (!hold || e.pointerId !== hold.id) return;
+    if (!hold.far && Math.abs(e.clientX - hold.x) > 4) { hold.far = true; hold.x = e.clientX; }
+    if (!hold.far) return;
+    hold.trail.push([e.timeStamp, e.clientX]);
+    if (hold.trail.length > 8) hold.trail.shift();
+    const p = tight(hold.from + hold.x - e.clientX), over = p < 0 ? p : Math.max(0, p - at(high));
+    set(p - over * .7, true);      /* beyond the ends it goes heavily */
+  };
+  c.onpointerup = e => {
+    if (!hold || e.pointerId !== hold.id) return;
+    const { far, caught, trail } = hold, [t, x] = trail.find(s => e.timeStamp - s[0] < 90) || [e.timeStamp, e.clientX], speed = e.timeStamp > t ? (e.clientX - x) / (e.timeStamp - t) : 0, box = c.getBoundingClientRect();
+    hold = null;
+    roll(at(near(far ? tight(loose(pos) - speed * 130) : caught ? pos : pos + e.clientX - box.left - box.width / 2)), true);
+  };
+  c.onpointercancel = e => { if (hold && e.pointerId === hold.id) { hold = null; roll(at(near(pos)), true); } };
+  c.onmousedown = e => e.preventDefault();      /* the arrow keys stay with the ruler */
+  c.onwheel = e => {
+    e.preventDefault();
+    spun += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 33 : 1);
+    const n = Math.trunc(spun / (step < GAP ? 50 : 100));
+    if (n) { spun = 0; input.value = value + n; input.oninput(); }
+  };
+  input.oninput = () => { if (+input.value === value) return; value = +input.value; roll(at(value)); turned(value); };
+  new ResizeObserver(draw).observe(c);
+  return {
+    e: el('div', { class: 'scale' }, input, c), input,
+    take(name, from, to, its, v) {
+      cancelAnimationFrame(run); run = 0; hold = null;
+      [low, high, own, value, step] = [from, to, its, v, to - from > 20 ? GAP / 2 : GAP * 5];
+      Object.assign(input, { min: low, max: high, value: v });
+      input.setAttribute('aria-label', name);
+      pos = at(v);
+      draw();
+    },
+    show(v) { if (v !== value) { input.value = value = v; roll(at(v)); } },
+  };
+}
+const SHORT = { strength: '強度', lift: '補光' };
+function openLook() {      /* takes the place of the numbers and shortcuts.  What is chosen goes into the camera at once, so the live picture shows the real thing */
   if (!cam || toning) return;
   if (!here()) go('shoot');
   myLooks();
-  let o, k = mine.knob, dirty = true, held = false, still = null, blind = null, plain = null, small = null, seen = '', said = '', table, turn = 0, left = 0, drawn = -1, paint = null, sight = null, late = 0;
-  const me = toning = { hint: '按住畫面看調色前', freeze: 0, label, close };
-  const hint = text => { if (me.hint !== text) { me.hint = text; tags(); } }, show = on => { held = on; dirty = true; };
-  function canvas() {      /* anew also when the graphics chip was needed elsewhere meanwhile */
-    const c = el('canvas', { id: 'sight', role: 'button', tabindex: 0, 'aria-label': '按住看調色前的顏色', onpointerdown: () => show(true), onpointerup: () => show(false), onpointercancel: () => show(false), onpointerleave: () => show(false), oncontextmenu: e => e.preventDefault(),
-      onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); show(true); } }, onkeyup: () => show(false), onblur: () => show(false), onwebglcontextlost: () => { paint = null; } });
-    if (sight) sight.replaceWith(c); else $('#lines').before(c);
-    sight = c; paint = brush(c); dirty = true;
+  const live = inUse();
+  if (live) { mine.now = live.id; mine[live.id] = link.live; }
+  let o, k = mine.knob, held = false, bare = false, asking = false, view = null, taken = 0, touched = 0, turn = 0, gone = null;      /* view: a small picture and the lens' own colours in it.  gone: how it was adjusted before everything was put back */
+  const me = toning = { hint: '', label, close, back: () => $('#dial').hidden ? close() : shut() };
+  const hint = text => { if (me.hint !== text) { me.hint = text; tags(); } }, usual = '按住畫面看相機原本的顏色';
+  const show = on => { if (held !== on) { held = on; compare(); } };
+  async function compare() {      /* the camera's own colours as long as a finger is on the picture */
+    if (asking) return;
+    asking = true;
+    try {
+      while (held !== bare) {
+        const on = held;
+        await dressing;
+        if (DEMO) demo.wear(on ? '' : link.live); else await get(door() + (on ? '/plain' : '/mine'), 4000);
+        bare = on; touched = performance.now();
+        hint(bare ? '相機原本的顏色' : usual);
+      }
+    } catch (e) { note(`compare: ${e.message}`); held = bare = false; hint(usual); }
+    asking = false;
   }
-  const tiles = Object.entries(LOOKS).map(([id, l]) => { const c = el('canvas', { width: 120, height: 80 }); return { id, c, b: el('button', { role: 'radio', title: l.text, onclick: () => { mine.now = id; load(); centre('smooth'); } }, c, l.name) }; });
-  const strip = el('div', { class: 'strip', role: 'radiogroup', 'aria-label': '濾鏡' }, tiles.map(t => t.b)), blurb = el('p'), apply = el('button', { class: 'btn main', onclick: () => wear({ ...o }) });
-  const name = el('span'), which = el('button', { class: 'which', 'aria-haspopup': 'dialog', onclick: pick }, name, el('i', { html: icon('open') })), value = el('button', { class: 'value', onclick: () => { o[k] = fresh(o.id)[k]; changed(); } });
+  const sight = el('div', { id: 'sight', role: 'button', tabindex: 0, 'aria-label': usual, onpointerdown: e => { sight.setPointerCapture(e.pointerId); show(true); }, onpointerup: () => show(false), onpointercancel: () => show(false), oncontextmenu: e => e.preventDefault(),
+    onkeydown: e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); show(true); } }, onkeyup: () => show(false), onblur: () => show(false) });
+  const tiles = Object.entries(LOOKS).map(([id, l]) => { const c = el('canvas', { width: 120, height: 80 }); return { id, c, old: true, b: el('button', { role: 'radio', title: l.text, onclick: () => { mine.now = id; load(); centre('smooth'); } }, c, l.name) }; });
+  const strip = el('div', { class: 'strip', role: 'radiogroup', 'aria-label': '濾鏡' }, tiles.map(t => t.b)), blurb = el('p'), how = el('p', { class: 'how', 'aria-live': 'polite' });
+  const name = el('span'), own = () => { o[k] = fresh(o.id)[k]; changed(); }, which = el('button', { class: 'which', onclick: adjust }, name, el('i', { html: icon('open') })), value = el('button', { class: 'value', onclick: own });
   const slider = el('input', { type: 'range', step: 1 }), knob = el('div', { class: 'knob' }, which, slider, value);
   slider.oninput = () => { const v = +slider.value, [, low, high] = KNOBS[k]; o[k] = high === 100 && low && Math.abs(v) < 4 && slider.matches(':active') ? 0 : v; changed(); };      /* the middle is easy to hit with a finger */
+  const rule = ruler(v => { o[k] = v; changed(); }), number = el('b', { 'aria-hidden': 'true' }), title = el('span'), undo = el('button', { onclick: own, html: icon('undo') + '還原' }), why = el('p', { class: 'why' });
+  const items = Object.keys(KNOBS).map(x => ({ x, b: el('button', { role: 'radio', onclick: () => take(x), html: sign(x) + (SHORT[x] || KNOBS[x][0]) }) }));
+  const whole = el('button', { onclick: () => { if (gone) { mine[o.id] = gone; gone = null; } else { gone = recipe(o); delete mine[o.id]; } load(); } });
   function centre(behavior) { const a = $('[aria-checked=true]', strip).getBoundingClientRect(), b = strip.getBoundingClientRect(); strip.scrollBy({ left: a.left - b.left - (b.width - a.width) / 2, behavior }); }
   function load() { o = unpack(mine[mine.now]) || fresh(mine.now); take(k); }
   function take(which) {
@@ -1868,72 +2594,87 @@ function openLook() {      /* takes the place of the numbers and shortcuts.  The
     const [text, low, high] = KNOBS[k];
     Object.assign(slider, { min: low, max: high, className: k });
     slider.setAttribute('aria-label', text);
-    name.textContent = text;
+    name.textContent = title.textContent = text;
+    rule.take(text, low, high, fresh(o.id)[k], o[k]);
     changed();
   }
   function changed() {
-    mine[o.id] = recipe(o);
+    const now = recipe(o);
+    mine[o.id] = now;
     store.set('looks', JSON.stringify(mine));
     slider.value = o[k];
-    value.textContent = told100(k, o[k]);
+    const its = fresh(o.id), same = now === recipe(its);
+    value.textContent = number.textContent = told100(k, o[k]);
     value.setAttribute('aria-label', `${KNOBS[k][0]} ${o[k]}，按一下還原`);
-    knob.classList.toggle('moved', o[k] !== fresh(o.id)[k]);
-    for (const { id, b } of tiles) b.setAttribute('aria-checked', id === o.id);
-    dirty = true;
+    rule.input.setAttribute('aria-valuetext', told100(k, o[k]));
+    rule.show(o[k]);
+    knob.classList.toggle('moved', o[k] !== its[k]);
+    undo.hidden = o[k] === its[k];
+    for (const { x, b } of items) { b.setAttribute('aria-checked', x === k); b.classList.toggle('moved', o[x] !== its[x]); b.setAttribute('aria-label', `${KNOBS[x][0]} ${told100(x, o[x])}`); }
+    if (gone && (!same || unpack(gone).id !== o.id)) gone = null;
+    whole.hidden = same && !gone;
+    whole.textContent = gone ? '取消還原' : '全部還原';
+    for (const t of tiles) { t.b.setAttribute('aria-checked', t.id === o.id); if (t.id === o.id) t.old = true; }
+    if (now !== (next ? recipe(next) : link && link.live)) { touched = performance.now(); wear(o); }
     label();
   }
-  function pick() {      /* which one the slider moves */
-    sheet('調整', '', [['強度', 'strength'], ['光線', 'bright', 'contrast', 'light', 'dark', 'fade'], ['顏色', 'colour', 'warm', 'tint'], ['由相機處理，套用後才看得到', 'sharp', 'noise', 'lift']].map(([title, ...some]) => group(title, el('div', { class: 'chips', style: 'margin-top:8px' },
-      some.map(x => el('button', { class: 'chip', 'aria-pressed': x === k, onclick: () => { closeSheet(); take(x); } }, KNOBS[x][0], el('small', {}, told100(x, o[x]))))))),
-      recipe(o) === recipe(fresh(o.id)) ? '' : el('button', { class: 'more', onclick: () => { closeSheet(); delete mine[o.id]; load(); } }, `「${LOOKS[o.id].name}」全部還原`));
+  function adjust() {      /* everything that can be moved, in the room below the picture */
+    if (cam.rec) return;
+    const out = el('button', { onclick: shut, html: icon('back') + '濾鏡' });
+    fill($('#dial'), el('div', {}, el('div', { class: 'number' }, number, title, undo), rule.e, why, el('div', { class: 'items', role: 'radiogroup', 'aria-label': '要調的項目' }, items.map(i => i.b)), el('div', { class: 'under' }, out, whole)));
+    $('#dial').hidden = false;
+    document.body.classList.add('dialing');
+    rule.input.focus({ preventScroll: true });
+  }
+  function shut() {
+    if ($('#dial').hidden) return;
+    $('#dial').hidden = true;
+    fill($('#dial'));
+    document.body.classList.remove('dialing');
+    which.focus({ preventScroll: true });
   }
   function label() {
-    const now = inUse(), same = !!now && recipe(now) === recipe(o), camera = ['sharp', 'noise', 'lift'].includes(k);
-    apply.disabled = !sending && (cam && cam.rec || same);
-    apply.textContent = sending ? sending < 1 ? `傳送中 ${Math.round(sending * 100)}%` : '相機換色中…' : cam && cam.rec ? '錄影中' : same ? '使用中' : '套用到相機';
-    apply.style.setProperty('--done', sending * 100 + '%');
-    blurb.textContent = camera ? (k === 'sharp' ? '只影響影片。' : '') + '由相機處理，套用後才看得到' : link && link.look && link.look !== link.live ? `「${lookName(link.look)}」已存進相機，下次開機生效` : LOOKS[o.id].text;
+    const now = recipe(o), state = trouble || (dressing || link && link.live !== now ? '換上中…' : link && link.look === now ? '已存進相機' : '儲存中…');
+    how.textContent = state;
+    how.classList.toggle('bad', !!trouble);
+    why.textContent = trouble || { sharp: '只影響影片', noise: '越高越乾淨，細節也少一點', lift: '把暗的地方拉亮' }[k] || '';
+    blurb.textContent = LOOKS[o.id].text;
   }
-  function source() {      /* what the lens sees; without it the last shot, or a drawn landscape */
-    const now = inUse(), last = $('#last img');
-    if (player && player !== blind && extent(player)[0] && !(now && LOOKS[now.id].mono)) return [player, ''];
-    if (last && last.naturalWidth && !now) return [last, '沒有即時畫面，先用上一張'];
-    return [still = still || demo.scene(864, 486, 1), '先用示範圖'];
+  async function glance() {      /* a small picture for the row of looks; without a live one the last shot, or a drawn landscape */
+    const now = inUse(), last = $('#last img'), live = player && player.shot && extent(player)[0], raw = !!cam.protune;
+    let from = null, active = null;
+    if (live && !(now && LOOKS[now.id].mono)) { from = await player.shot().catch(() => null); active = now; }
+    if (toning !== me || !from && view) return;
+    if (!from) { from = !DEMO && last && last.naturalWidth && !now ? last : demo.scene(240, 160, 1); active = null; }
+    const c = el('canvas', { width: 120, height: 80 }), g = c.getContext('2d', { willReadFrequently: true }), w = from.naturalWidth || from.width, h = from.naturalHeight || from.height, side = Math.min(w, h * 1.5);
+    g.drawImage(from, (w - side) / 2, (h - side / 1.5) / 2, side, side / 1.5, 0, 0, 120, 80);
+    if (from.close) from.close();
+    view = { d: g.getImageData(0, 0, 120, 80), plain: plainGrid(9, active, live && raw), raw: live && raw };
+    for (const t of tiles) t.old = true;
   }
-  function frame() {
-    if (toning !== me) return;
-    requestAnimationFrame(frame);
-    if (document.hidden || !cam || !link || !here()) return;
-    sight.hidden = cam.rec;
-    const facts = [link.look, link.live, cam.rec, sending].join(), time = performance.now();
-    if (facts !== said) { said = facts; label(); }
-    if (time < me.freeze || cam.rec) return;
-    if (!paint) canvas();
-    const [from, why] = source();
-    try { develop(from, why, time); } catch (e) { if (from !== player) throw e; blind = from; }      /* a browser that does not hand out the film's pictures */
-  }
-  function develop(from, why, time) {
-    const live = from === player, [w, h] = extent(from), raw = live && !!cam.protune, active = live ? inUse() : null, mark = [active && recipe(active), raw, w, h, why].join();
-    if (mark !== seen) {
-      seen = mark; dirty = true;
-      plain = plainGrid(active ? 13 : 17, active, raw);
-      small = plainGrid(9, active, raw);
-      for (const t of tiles) t.table = null;
+  async function round() {      /* one of them after the other, and now and then a new picture */
+    while (toning === me) {
+      const now = performance.now();
+      if (!document.hidden && cam && link && here()) {
+        if (cam.rec) { close(); return; }
+        if (!view || now - taken > 6000 && now - touched > 900 && !dressing && !bare && !held) { taken = now; await glance(); }
+        if (bare && held && now - touched > 5000) { bare = false; compare(); }      /* it goes back by itself after a while */
+        const t = tiles.find(t => t.old && t.id === mine.now) || tiles.find(t => t.old);
+        if (t && view) {
+          const d = new ImageData(new Uint8ClampedArray(view.d.data), 120, 80);
+          t.old = false;
+          through(d.data, gridFor(view.plain, graded(unpack(mine[t.id]) || fresh(t.id)), view.raw), 9);
+          t.c.getContext('2d').putImageData(d, 0, 0);
+          await new Promise(requestAnimationFrame);
+          continue;
+        }
+      }
+      await wait(150);
     }
-    const first = dirty;
-    if (dirty) { dirty = false; left = 2 * tiles.length; table = gridFor(plain, held ? null : graded(o), raw); tiles.find(t => t.id === o.id).table = null; hint(held ? '調色前' : why || '按住畫面看調色前'); }
-    if (first || live && from.n !== drawn) { drawn = from.n; paint(from, w, h, table, Math.round(Math.cbrt(plain.length))); }
-    if (time < late || !first && !left && !(live && from.n !== undefined)) return;      /* a still picture is finished at some time */
-    late = time + 50;
-    if (left) left--;
-    const t = first ? tiles.find(t => t.id === o.id) : tiles[turn++ % tiles.length], c = t.c.getContext('2d', { willReadFrequently: true }), side = Math.min(w, h * 1.5);
-    if (!t.table) t.table = gridFor(small, graded(unpack(mine[t.id]) || fresh(t.id)), raw);
-    c.drawImage(from, (w - side) / 2, (h - side / 1.5) / 2, side, side / 1.5, 0, 0, 120, 80);
-    const d = c.getImageData(0, 0, 120, 80);
-    through(d.data, t.table, 9);
-    c.putImageData(d, 0, 0);
   }
   function close() {
+    show(false);
+    shut();
     toning = null;
     sight.remove();
     document.body.classList.remove('toning');
@@ -1947,56 +2688,26 @@ function openLook() {      /* takes the place of the numbers and shortcuts.  The
   $('#tint').setAttribute('aria-pressed', true);
   $('#usual').classList.add('away');
   $('#tones').classList.remove('away');
-  fill($('#tones'), strip, knob, el('div', { class: 'applying' }, blurb, apply));
-  canvas();
+  fill($('#tones'), strip, knob, el('div', { class: 'applying' }, blurb, how));
+  $('#lines').before(sight);
   load();
-  tags();
+  hint(usual);
   centre('instant');
-  frame();
+  round();
 }
 $('#tint').innerHTML = icon('look') + '濾鏡';
-$('#tint').onclick = () => toning ? toning.close() : !cam ? toast('連上相機後才能調色') : cam.rec ? toast('停止錄影後才能調色') : openLook();
-
-async function wear(o, quiet) {      /* puts a look into the camera.  quiet: by itself, so there is nothing to say when it does not work */
-  if (sending || !cam || !(quiet ? link.key || DEMO : helped())) return;
-  const fail = text => { if (!quiet) toast(text); };
-  if (link.base === undefined) return fail('記憶卡裡的檔案是舊版。用電腦把新的 sdcard 資料夾整個複製到卡上，再試一次');
-  let got = '', why = '';
-  sending = .01;
-  if (!link.base) {      /* the camera's own colours are not on the card yet */
-    try { link.base = +new TextDecoder().decode(await insist(() => ask('look=base', 20000))) || 0; note(`base: ${link.base}`); } catch (e) { note(`base: ${e.message}`); }
-    if (!link || !link.base) { sending = 0; return link && !quiet ? firstTime() : undefined; }
-  }
-  const name = recipe(o);
-  try { got = await applyLook(o, x => { sending = Math.max(.01, x); }); }
-  catch (e) {
-    why = e.message;
-    note(`look: ${why}`);
-    await news().catch(() => { });
-    await look().catch(() => { });
-    if (cam && cam.rec) why = 'HTTP 409';
-    if (link && link.live === name) got = 'live';      /* only the answer was lost */
-  }
-  sending = 0;
-  if (got) { myLooks(); if (link && link.look) { mine.card = link.look; store.set('looks', JSON.stringify(mine)); } }
-  if (toning) toning.freeze = performance.now() + 2200;      /* until the live picture has the new colours too */
-  refresh();
-  if (DEMO) preview();
-  if (got === 'live') toast(quiet ? '已換成新的「預設」色彩' : `已套用「${lookName(name)}」`);
-  else if (got) { if (quiet) toast('新的「預設」色彩已存進相機，下次開機生效'); else restart('重新開機後生效', '濾鏡已經存到相機的記憶卡，下次開機就會載入。'); }
-  else fail({ 'HTTP 409': '錄影中不能換，先停止錄影', 'HTTP 500': '寫不進記憶卡，檢查卡上的防寫開關', 'HTTP 404': '記憶卡裡少了檔案。用電腦把 sdcard 資料夾重新複製一次' }[why] || '沒有傳完，再按一次「套用到相機」');
-}
-async function dress() {      /* a camera with one of our profiles that nobody has given a look yet gets the new colours; the card keeps them */
-  for (let i = 0; i < 25 && cam && (watching && here() && !seenPicture || trial); i++) await wait(1000);
-  if (cam && !cam.rec && !toning && link && link.use && link.use !== 'compare' && link.look === '' && !inUse()) wear(fresh('std'), true);
-}
-const reboot = async () => { tried = !!link && link.base === 0; await sleepCamera(); await wait(5000); if (!cam) wake(); };
-const restart = (title, why) => sure(title, why + '現在重新開機？大約半分鐘。', '重新開機', reboot, false);
-async function firstTime() {      /* the camera writes its own cubes onto the card when it starts with one of our profiles */
-  const use = link.use && link.use !== 'compare' ? link.use : 'plain';
-  try { await insist(() => ask('use=' + use, 10000)); link.use = use; } catch (e) { note(`use: ${e.message}`); return toast(e.message === 'HTTP 500' ? '寫不進記憶卡，檢查卡上的防寫開關' : '相機沒有回應，再按一次'); }
-  if (tried) restart('相機還沒有把色彩表存下來', '剛才開機沒有執行記憶卡裡的設定檔。再開一次還是這樣的話，用電腦把 sdcard 資料夾重新複製到卡上。');
-  else restart('第一次要先重新開機', '相機會趁開機把自己的色彩表存到記憶卡，濾鏡是照它算的。開好後再按一次「套用到相機」。');
+addEventListener('keydown', e => { if (e.key === 'Escape' && toning && here() && !$('dialog[open]')) toning.back(); });
+$('#tint').onclick = () => {
+  if (toning) return toning.close();
+  if (!cam) return toast('連上相機後才能調色');
+  if (cam.rec) return toast('停止錄影後才能調色');
+  if (DEMO || pushed()) return openLook();
+  if (helped()) toast(link.h3b < PROGRAM ? OLD : link.h3b > PROGRAM ? NEWER : '相機的小幫手沒有啟動。關掉 App 再打開一次');
+};
+const OLD = '記憶卡裡的檔案是舊版。用電腦把新的 sdcard 資料夾整個複製到卡上', NEWER = '這個 App 比記憶卡裡的檔案舊，請更新 App';
+async function reboot() {
+  rebooting = true;
+  try { await sleepCamera(); await wait(DEMO ? 900 : 5000); if (!cam) await wake(); } finally { rebooting = false; }
 }
 
 /* ---------- settings ---------- */
@@ -2008,7 +2719,7 @@ let profiles = null, version = '';
 const group = (name, ...rows) => el('section', { class: 'set' }, el('h3', {}, name), ...rows);
 function drawSettings() {
   if (!cam) return alone && fill($('#setlist'), el('div', { class: 'head' }, el('h2', {}, '設定')), el('p', { class: 'blank' }, '連上相機後才能改設定。'));
-  const at = $('#settings').scrollTop, job = link.job ? link.job.split(',').map(Number) : null, flicker = [[false, '60 Hz（NTSC）', '台灣、美國、日本西部'], [true, '50 Hz（PAL）', '歐洲、中國、日本東部']];
+  const at = $('#settings').scrollTop, odd = link.key && link.h3b !== PROGRAM, job = link.job ? link.job.split(',').map(Number) : null, flicker = [[false, '60 Hz（NTSC）', '台灣、美國、日本西部'], [true, '50 Hz（PAL）', '歐洲、中國、日本東部']];
   renew($('#setlist'), el('div', { class: 'head' }, el('h2', {}, '設定')),
     cam.rec ? el('p', { class: 'blank' }, '錄影中不能改設定。') : '',
     group('工具',
@@ -2018,7 +2729,7 @@ function drawSettings() {
       row('收工', '相機和它的 Wi‑Fi 都關，不再耗電。下次先按相機側邊的 Wi‑Fi 鍵', '', () => sure('收工？', '相機和它的 Wi‑Fi 都會關掉。下次先按相機側邊的 Wi‑Fi 鍵。', '收工', () => sleepCamera(true), false))),
     group('畫面',
       row('拍攝設定', 'Protune、循環錄影、即時畫面、格線、畫面調校。拍攝頁的「更多」也是這裡', '', more),
-      link.view ? row('預覽畫質', '越清晰越吃 Wi‑Fi，離相機遠時可能會頓', CLARITY.find(x => x[0] === clarity())[1], () => choose('預覽畫質', '只影響手機上的即時畫面，不影響錄下來的影片。', CLARITY, clarity(), v => { slow = null; store.set('clarity', v); store.set('tried', boot()); drawSettings(); preview(); })) : null,
+      DEMO || pushed() ? row('即時畫面', down ? `Wi‑Fi 變慢，先用「${clarity(grade())}」` : '清楚、順、省電之間的取捨', clarity(chosen()), pickClarity) : null,
       row('燈光頻率', '台灣是 60 Hz。到 50 Hz 的國家拍室內時改 50，畫面才不會閃', flicker.find(o => o[0] === state().pal)[1], () => choose('燈光頻率', '', flicker, state().pal, v => put('VM', 'pal', v))),
       flip('外接螢幕顯示文字', '', 'osd', 'DS')),
     group('相機',
@@ -2035,7 +2746,7 @@ function drawSettings() {
       row('刪除最後一個', '', '', () => sure('刪除最後拍的一個？', '從記憶卡刪掉就救不回來了。', '刪除', () => set('DL').then(ok => { if (ok) { toast('刪好了'); newest(300); } }))),
       row('清空相簿', '一個一個刪，這個 App 和調校檔會留著', '', emptyAlbum),
       row('格式化', PHONE ? '全部清掉，包括畫面調校檔' : '全部清掉，包括這個 App', '', () => sure('格式化記憶卡？', `卡上所有東西都會消失，包括${PHONE ? '' : '這個 App 和'}畫面調校檔。之後要用電腦重新複製一次。`, '格式化', () => set('FO').then(ok => { if (ok) { toast('格式化完成'); newest(300); } })))),
-    el('p', { class: 'blank', style: 'padding:26px 0 0;font-size:.875rem' }, info.firmware ? '韌體 ' + info.firmware : ''));
+    el('p', { class: 'blank', style: 'padding:26px 0 0;font-size:.875rem' }, odd ? el('span', { style: 'color:var(--red)' }, link.h3b < PROGRAM ? OLD : NEWER, el('br')) : '', `App ${VERSION}`, link.key ? `，記憶卡 ${link.card || '舊版'}` : '，記憶卡裡沒有 App 的檔案', info.firmware ? `，韌體 ${info.firmware}` : ''));
   $('#settings').scrollTop = at;
 }
 const info = {};
@@ -2065,7 +2776,7 @@ function pickProfile() {
   if (!helped()) return;
   if (!profiles || !profiles.length) return toast('記憶卡裡沒有 h3b 資料夾，調校檔不在');
   choose('畫面調校', '選好後要重新開機才會生效。隨時可以換回原廠。', [...profiles.map(p => [p.id, p.name, p.text]), ['', '原廠', '不改任何東西']], link.use, async v => {
-    try { const r = await ask('use=' + (v || 'none'), 10000); if (r[0] !== 111) throw 0; } catch { return toast('寫不進記憶卡，檢查卡上的防寫開關'); }
+    try { await order('use=' + (v || 'none'), 10000); } catch { return toast('寫不進記憶卡，檢查卡上的防寫開關'); }
     link.use = v;
     refresh();
     sure('現在重新開機？', v === 'compare' ? '開機後先錄一段，這段是原廠畫質，紅燈不會輪流閃。關機再開，等前後紅燈輪流閃完，再錄一次同樣的畫面。' : '調校會在下次開機時生效。開機約 30 秒後，前後紅燈輪流快閃代表已套用，再開始錄影。', '重新開機', reboot, false);
@@ -2083,10 +2794,10 @@ function timer() {
       closeSheet();
       const old = cam.off;
       if (old && !await put('AO', 'off', 0)) return;
-      try { await ask(`job=${when},${long},${old}`, 8000); link.job = `0,${when},${long}`; link.now = 0; toast(`${clockText(when)}開始`); drawSettings(); } catch { toast('沒有設定成功，再試一次'); }
+      try { await order(`job=${when},${long},${old}`, 8000); link.job = `0,${when},${long}`; link.now = 0; toast(`${clockText(when)}開始`); drawSettings(); } catch { toast('沒有設定成功，再試一次'); }
     } }, '開始倒數'), el('button', { class: 'btn', onclick: closeSheet }, '取消')));
 }
-async function cancelJob() { if (!helped()) return; try { await ask('job=', 8000); link.job = ''; toast('已取消'); drawSettings(); } catch { toast('沒有取消成功，再試一次'); } }
+async function cancelJob() { if (!helped()) return; try { await order('job=', 8000); link.job = ''; toast('已取消'); drawSettings(); } catch { toast('沒有取消成功，再試一次'); } }
 function rename() {
   const i = el('input', { type: 'text', maxlength: 20, value: version, autocapitalize: 'none', autocorrect: 'off', enterkeyhint: 'done', 'aria-label': '相機名稱' });
   sheet('相機名稱', '英文和數字，最多 20 個字。', el('div', { class: 'field' }, i), el('div', { class: 'btns' }, el('button', { class: 'btn main', onclick: async () => { const n = i.value.trim(); if (!/^[ -~]{1,20}$/.test(n)) return toast('只能用英文、數字和半形符號'); closeSheet(); if (await set('CN', text(n))) { version = n; drawSettings(); } } }, '儲存'), el('button', { class: 'btn', onclick: closeSheet }, '取消')));
@@ -2146,7 +2857,8 @@ function phoneBack() {      /* true: there was something to go back from */
   if ($('#sheet').open) closeSheet();
   else if ($('#media').open) $('#media').close();
   else if (picked) { picked = null; mark(); }
-  else if (toning && tab === 'shoot') toning.close();
+  else if (toning && tab === 'shoot') toning.back();
+  else if (kind === 'lapse' && !$('#album').hidden) enter(false);
   else if (DEMO && tab === 'shoot') location.search = '?phone';
   else if (tab !== 'shoot' && !$('#lost').open) go('shoot');
   else return false;
@@ -2273,8 +2985,8 @@ async function makeCard() {
 /* ---------- a pretend camera, to look around without the real one ---------- */
 const demo = {
   b: Uint8Array.from([0, 0, 0, 0, 0, 5, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 2, 2, 144, 3, 78, 9, 6, 0, 88, 0, 92, 0, 12, 0, 4, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 0, 0, 0, 0]), t: 0, on: true,
-  get look() { return this.kept || recipe(fresh('std')); }, get live() { return this.look; }, kept: '',
-  hello() { return { h3b: 1, key: '', use: 'std', job: '', now: 0, look: this.look, live: this.live, base: 1, view: '1', tries: 0 }; },
+  look: '', live: '', view: '2',
+  hello() { this.look = this.look || recipe(fresh('std')); this.live = this.live || this.look; return { h3b: PROGRAM, push: 1, card: VERSION, key: 'demo', use: 'std', job: '', now: 0, look: this.look, live: this.live, base: 1, view: this.view }; },
   cubes(n) {      /* stand for the camera's own: a little more colour than went in */
     const all = new ArrayBuffer(n * CUBE);
     for (let k = 0; k < n; k++) new Uint32Array(all, k * CUBE + 128, 4096).forEach((_, i, t) => {
@@ -2287,15 +2999,16 @@ const demo = {
   async ask(q) {
     await wait(60);
     const b = this.b, [, box, cc, v] = /^(\w+)(?:\/(\w\w))?=?(.*)$/.exec(q), n = parseInt(v.slice(1, 3), 16), bit = (k, on) => b[18] = on ? b[18] | k : b[18] & ~k;
-    if (box === 'look' && v !== 'new') { await wait(500); this.kept = v.split(',').pop(); return new TextEncoder().encode('live'); }
-    if (['use', 'job', 'look', 'put'].includes(box)) return new TextEncoder().encode('ok');
+    if (box === 'look' && v.includes(',')) { await wait(500); this.look = v.split(',').pop(); }
+    if (box === 'view') this.view = v;
+    if (['use', 'job', 'look', 'view'].includes(box)) return new TextEncoder().encode('ok');
     if (cc === 'sd') return Uint8Array.from([0, 9, ...new TextEncoder().encode('goprohero')]);
-    if (cc === 'PW') { this.on = n === 1; b[29] = 0; return Uint8Array.of(0); }
+    if (cc === 'PW') { this.on = n === 1; b[29] = 0; this.live = this.look; this.view = '0'; return Uint8Array.of(0); }
     if (cc === 'WI') return Uint8Array.of(0);
     if (!this.on) throw new Error('off');
-    if (cc === 'sx') { if (b[29]) { const s = (Date.now() - this.t) / 1000 | 0; b[12] = s / 3600; b[13] = s / 60 % 60; b[14] = s % 60; } return b.slice(); }
+    if (cc === 'sx') { if (b[29]) { const t = (Date.now() - this.t) / 1000 | 0, s = b[1] !== 3 ? t : b[5] > 1 ? (b[5] - t % b[5]) % b[5] : 0; b[12] = s / 3600; b[13] = s / 60 % 60; b[14] = s % 60; } return b.slice(); }
     if (cc === 'cv') return Uint8Array.from([0, 2, 4, 12, ...new TextEncoder().encode('HD3.03.03.00'), 11, ...new TextEncoder().encode('HERO3 Black')]);
-    if (cc === 'SH') { if (b[1] === 0 || b[1] === 3) { b[29] = n; this.t = Date.now(); b.fill(0, 12, 15); if (!n) this.shot(b[1] ? 'JPG' : 'MP4'); } else if (n) this.shot('JPG'); return Uint8Array.of(0); }
+    if (cc === 'SH') { if (b[1] === 0 || b[1] === 3) { b[29] = n; b.fill(0, 12, 15); if (n) this.t = Date.now(); else this.shot(b[1] ? 'JPG' : 'MP4'); } else if (n) this.shot('JPG'); return Uint8Array.of(0); }
     if (b[29]) return Uint8Array.of(1);
     const at = { CM: 1, DM: 3, EX: 4, TI: 5, AO: 6, FV: 7, PR: 8, BS: 16, LB: 17, BU: 32, CS: 33, WB: 34, PN: 36, LO: 37, FS: 51 }[cc];
     if (at) b[at] = n;
@@ -2326,14 +3039,26 @@ const demo = {
   },
   shape() { return this.b[1] ? 4 / 3 : format(this.b[50]).r.split(':').reduce((a, b) => a / b); },
   picture() {
-    const h = Math.round(864 / this.shape()), c = this.scene(864, h, 1), g = c.getContext('2d'), d = g.getImageData(0, 0, 864, h);
-    through(d.data, gridFor(plainGrid(17), graded(unpack(this.live))), 17);
-    g.putImageData(d, 0, 0);
-    return el('img', { alt: '示範畫面', src: c.toDataURL('image/jpeg', .9) });
+    const h = Math.round(864 / this.shape());
+    this.raw = this.scene(864, h, 1); this.c = el('canvas', { width: 864, height: h, role: 'img', 'aria-label': '示範畫面' });
+    this.wear(this.live);
+    return this.c;
   },
-  shot(x) { const f = this.fs, n = Math.max(...f.map(v => +(v.l || v.n.slice(4, 8)))) + 1; f.push({ n: `GOPR00${n}.${x}`, s: x === 'MP4' ? '96000000' : '3700000' }); this.b[x === 'MP4' ? 28 : 24]++; },
+  wear(name) {      /* '': without a look */
+    if (name) this.live = name;
+    if (!this.raw) return;
+    const { width: w, height: h } = this.raw, d = this.raw.getContext('2d').getImageData(0, 0, w, h);
+    if (name) through(d.data, gridFor(plainGrid(17), graded(unpack(name))), 17);
+    this.c.getContext('2d').putImageData(d, 0, 0);
+  },
+  shot(x) {
+    const f = this.fs, n = Math.max(...f.map(v => +(v.l || v.n.slice(4, 8)))) + 1, four = String(n).padStart(4, '0'), many = this.b[1] === 3 ? 1 + ((Date.now() - this.t) / 1000 / (this.b[5] || .5) | 0) : 1, g = 1 + Math.max(...f.map(v => +v.g || 0));
+    f.push(this.b[1] === 3 ? { n: `G${String(g).padStart(3, '0')}${four}.JPG`, g: String(g), b: String(n), l: String(n + many - 1), s: String(many * 3700000), t: 't', m: [] } : { n: `GOPR${four}.${x}`, s: x === 'MP4' ? '96000000' : '3700000' });
+    this.b[x === 'MP4' ? 28 : 24] += many;
+  },
   media() { return [{ d: '100GOPRO', fs: this.fs }]; },
-  fs: [{ n: 'GOPR0021.MP4', s: '3990000000', ls: '-1' }, { n: 'GP010021.MP4', s: '1240000000', ls: '-1' }, { n: 'GOPR0022.JPG', s: '3800000' }, { n: 'G0010023.JPG', g: '1', b: '23', l: '52', s: '99000000', t: 'b', m: [] }, { n: 'GOPR0053.MP4', s: '612000000', ls: '-1' }, { n: 'GOPR0054.JPG', s: '4100000' }, { n: 'GOPR0055.JPG', s: '3900000' }, { n: 'GOPR0056.MP4', s: '288000000', ls: '-1' }],
+  born(n) { const i = +n.slice(4, 8); return Date.now() / 1000 - (i > 54 ? 0 : i > 22 ? 1 : 6) * 86400; },
+  fs: [{ n: 'GOPR0021.MP4', s: '3990000000', ls: '-1' }, { n: 'GP010021.MP4', s: '1240000000', ls: '-1' }, { n: 'GOPR0022.JPG', s: '3800000' }, { n: 'G0010023.JPG', g: '1', b: '23', l: '52', s: '99000000', t: 'b', m: [] }, { n: 'GOPR0053.MP4', s: '612000000', ls: '-1' }, { n: 'GOPR0054.JPG', s: '4100000' }, { n: 'GOPR0055.JPG', s: '3900000' }, { n: 'GOPR0056.MP4', s: '288000000', ls: '-1' }, { n: 'G0020057.JPG', g: '2', b: '57', l: '148', s: '340000000', t: 't', m: [] }, { n: 'G0030149.JPG', g: '3', b: '149', l: '388', s: '888000000', t: 't', m: [] }, { n: 'GOPR0389.JPG', s: '3900000' }],
   thumb(v, n) { return this.scene(240, 180, +n.slice(4, 8)).toDataURL('image/jpeg', .7); },
   file(v, n) { return this.scene(1200, 900, +n.slice(4, 8)).toDataURL('image/jpeg', .85); },
 };
@@ -2348,7 +3073,7 @@ connect();
 loop();
 if (PHONE) watchSaving();
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) return rest();
+  if (document.hidden) { if (link && link.live !== link.look) keep(); return rest(); }
   if (connecting || alone || resting) return;
   if (PHONE) { const s = await app('state').catch(() => null); if (!s || s.step !== 'joined') { cam = null; return connect(); } }
   if (link && !$('#lost').open) look().then(() => player || preview()).catch(() => { });

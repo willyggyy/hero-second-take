@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** What only the phone itself can do.  At the PC tests/Desk.java plays this part. */
 interface Phone {
@@ -47,8 +48,26 @@ interface Phone {
 
     void hold(boolean awake, boolean keys);
 
-    /** when: milliseconds since 1970, 0 if unknown.  null: this very file is in the gallery already */
-    Slot shelf(String file, long size, long when) throws IOException;
+    /** can it show the live picture by itself, under the page? */
+    boolean shows();
+
+    /** Shows the pictures that come in until they end or quit has been called.  ear hears lines of JSON for the page.  -> why it has ended */
+    String show(InputStream pictures, Runnable quit, Consumer<String> ear);
+
+    /** where the page has its hole for the picture: left, top, width, height */
+    void place(int[] box);
+
+    /** a small copy of the picture, as JPEG.  null: there is none */
+    byte[] shot();
+
+    /** the way to the camera: signal in dBm, Mbit/s from it, Mbit/s to it.  null: this phone does not say */
+    int[] signal();
+
+    /** the folders in the gallery: the photos of a time-lapse have one of their own */
+    String USUAL = "HERO3", LAPSE = "HERO3 縮時";
+
+    /** folder: one of these two.  when: milliseconds since 1970, 0 if unknown.  null: this very file is in there already */
+    Slot shelf(String folder, String file, long size, long when) throws IOException;
 
     /** files are coming in: the phone must not fall asleep over it */
     void saving(boolean on);

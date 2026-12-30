@@ -23,6 +23,13 @@ VIDEO_MODES = {
 ISO_CAP_DB = {6400: 36, 3200: 30, 1600: 24, 800: 18, 400: 12}
 # standard: ordinary modes get the rate Protune already uses on this camera; experimental: Protune goes beyond stock
 BITRATE_LEVELS = {"stock": None, "standard": {35: 35, 45: 45}, "experimental": {35: 50, 45: 60}}
+# The coder has two parts, and no more than 18 pictures can wait between them: one more, and the whole camera hangs ("msg queue full" in d:\\dsp1.log).
+# The quicker they come the less time that is.  Measured on a real camera on 2026-12-27, how far the second part falls behind, in ms:
+#   240 a second   75 allowed   25 to 40 at the original's 30 Mb/s; at 45 it hung after 0.9 s in one film of three.  The table has 45 there for Protune,
+#                               but the camera has no Protune in this mode, so its maker never used that number
+#   120, 100       150, 180     90 at the start and 50 later, 70 and 30, at Protune's 45 Mb/s.  They get no more than that
+#   60 and slower  300 and up   110 in 1080p60, 1440p48 and 2.7K30, 200 at the start of 2.7K30, all at 60 Mb/s
+BITRATE_KEPT, BITRATE_PROTUNE = (32,), (30, 31)
 PROTUNE_SHARPNESS = ("off", "medium", "high")
 
 SHARP = {"up": 0x594E, "down": 0x5950}
@@ -73,9 +80,12 @@ def _bitrates(img, level):
     if table is None:
         return
     for mode, name in VIDEO_MODES.items():
+        if mode in BITRATE_KEPT:
+            continue
         n, p = bitrate_addr(mode, "normal"), bitrate_addr(mode, "protune")
         stock_n, stock_p = img.f32(n), img.f32(p)
-        for slot, a, old, new in (("normal", n, stock_n, max(stock_n, stock_p)), ("protune", p, stock_p, float(table[int(stock_p)]))):
+        most = stock_p if mode in BITRATE_PROTUNE else float(table[int(stock_p)])
+        for slot, a, old, new in (("normal", n, stock_n, max(stock_n, stock_p)), ("protune", p, stock_p, most)):
             if new != old:
                 yield Patch("bitrate", f"{name} {slot} {old:g} -> {new:g} Mb/s", a, struct.pack("<f", new))
 

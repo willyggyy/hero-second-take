@@ -32,8 +32,9 @@ CARD = ROOT / "sdcard"
 HOME = Path.home() / "Videos" / "HERO3"
 START = "/gp/gpExec?p=../../../../bin/sh&a=%22/tmp/fuse_d/app/start.sh%22&c=run"
 LINKS = "/gp/gpExec?p=../../../../bin/ln&a=%22-s%20.%20/tmp/live/x;ln%20-s%20.%20/tmp/live/y%22&c=run"      # the same as in app/index.html
-HELPER = re.compile(r"use=\w+|job=[\d,]*|look=[\w.,-]+|put=[\w.=-]+|view=\d(?:,keep)?")      # questions for the program on the card, app/api.sh
+HELPER = re.compile(r"use=\w+|job=[\d,]*|look=[\w.,-]+|view=\d|names|dates(=[\w./,]+)?")      # questions for the program on the card, app/api.sh
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {}
+HIDDEN = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}      # for the file window, which somebody is waiting for
 TAGS = {"steady": "steady", "lapse": "lapse", "night": "night", "straight": "linear", "join": "joined"}
 OPTIONS = {
     "steady": {"view": ("wide", "linear", "superview"), "strength": ("light", "standard", "boost"), "aspect": ("16:9", "4:3", "9:16", "1:1"),
@@ -124,6 +125,8 @@ def prepare_card(root):
     chosen = Path("h3b") / (before["profile"] + ".ash")
     if before["profile"] and chosen in files:
         files[Path("autoexec.ash")] = files[chosen]
+    for name in ("stock.ash", "todo.ash", "done.txt", "tries.txt", "newh", "baseh", "view.ash", "viewb.ash", "size.txt"):         # of 1.2 to 1.4, nothing uses them any more
+        (root / "h3b" / name).unlink(missing_ok=True)
     for name, data in files.items():
         p = root / name
         p.parent.mkdir(exist_ok=True)
@@ -165,8 +168,8 @@ def look(path):
 
 
 class Bridge:
-    def __init__(self, wifi="http://10.5.5.9", site="http://10.5.5.9:8080", port=8533, home=HOME, picked=None):
-        self.wifi, self.site, self.port, self.home, self.picked = wifi, site, port, Path(home), picked
+    def __init__(self, wifi="http://10.5.5.9", site="http://10.5.5.9:8080", live="http://10.5.5.9:8554", port=8533, home=HOME, picked=None):
+        self.wifi, self.site, self.live, self.port, self.home, self.picked = wifi, site, live, port, Path(home), picked
         self.key, self.password, self.helper = secrets.token_hex(8), None, None
         self.jobs, self.known, self.folder = {}, set(), ""
         self.radio, self.line, self.bench = asyncio.Lock(), asyncio.Lock(), asyncio.Lock()
@@ -181,11 +184,12 @@ class Bridge:
 
     async def hello(self):
         out = {"h3b": 1, "pc": 1, "key": self.key, "use": "", "job": "", "now": 0}
-        self.helper = self.password = None
+        self.password = helper = None                                # the old key is good until the new one is known: the live picture may come by meanwhile
         try:
             await self.fetch(self.wifi + "/bacpac/sd", 4)
             for again in (1, 1, 0):                                  # with the first live picture the camera starts its web server anew
                 try:
+                    await self.fetch(self.site + "/videos/app/start.sh", 5)      # without it the camera's own list program would answer, after a long time
                     await self.fetch(self.site + START, 15)
                     got = json.loads(await self.fetch(self.site + "/gp/hd2medialist?h3b", 10))
                     break
@@ -194,10 +198,11 @@ class Bridge:
                         raise
                     await asyncio.sleep(1)
             if got.get("h3b"):
-                self.helper = got["key"]
-                out.update({k: got[k] for k in ("use", "job", "now", "look", "live", "base", "view", "tries") if k in got}, boot=got["key"])      # boot: another one after each start of the camera
+                helper = got["key"]
+                out.update({k: got[k] for k in ("h3b", "card", "use", "job", "now", "look", "live", "base", "view", "push") if k in got}, boot=got["key"])      # boot: another one after each start of the camera
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError):
             pass                                                     # no camera, or a card without the app: the page finds out itself
+        self.helper = helper
         return out
 
     async def ask(self, what):
@@ -205,10 +210,10 @@ class Bridge:
             if not self.helper:
                 raise Refused("記憶卡裡沒有 App 的檔案")
             url = "%s/gp/hd2medialist?h3b=%s&%s" % (self.site, self.helper, what)
-            if what.startswith("put="):                              # parts of a colour look, a few at a time
-                return await self.fetch(url)
+            if what.startswith(("look=", "dates", "names")):          # onto the card, or a long list: neither keeps the buttons waiting
+                return await self.fetch(url, 28)
             async with self.radio:
-                return await self.fetch(url, 28 if what.startswith("look=") else 12)
+                return await self.fetch(url, 12)
         async with self.radio:
             m = re.fullmatch(r"(camera|bacpac)/(\w\w)(?:=([\w%./-]*))?", what)
             if not m:
@@ -257,14 +262,35 @@ class Bridge:
                 q.transport.close()                                  # or the page would wait for the rest
         return out
 
+    async def push(self, q):
+        """the live picture as it comes, and colour looks: from and to the program on the card"""
+        key, _, rest = q.match_info["rest"].partition("/")
+        if key != self.key or not self.helper:
+            return web.Response(status=403, text="key")
+        url, out = URL("%s/%s%s" % (self.live, self.helper, "/" + rest if rest else ""), encoded=True), None
+        try:
+            async with self.http.request(q.method, url, data=await q.read() if q.method == "POST" else None, timeout=aiohttp.ClientTimeout(total=None, sock_connect=3, sock_read=8)) as r:
+                out = web.StreamResponse(status=r.status, headers={"Content-Type": "application/octet-stream", "Cache-Control": "no-store"})
+                await out.prepare(q)
+                async for part in r.content.iter_any():
+                    await out.write(part)
+                await out.write_eof()
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+            if out is None:
+                return web.Response(status=504)
+            if q.transport:
+                q.transport.close()
+        return out
+
     # ---- files and work on this computer
     async def pick(self, q):
         kind = "videos" if q.query.get("what") == "videos" else "photos"
         if self.picked:
-            got = [str(p) for p in self.picked if (p.suffix.lower() == ".jpg") == (kind == "photos")]
+            got = [p.as_posix() for p in self.picked if (p.suffix.lower() == ".jpg") == (kind == "photos")]
         else:
-            p = await asyncio.create_subprocess_exec(sys.executable, str(Path(__file__).resolve()), "--dialog", kind, self.folder, stdout=subprocess.PIPE, **QUIET)
+            p = await asyncio.create_subprocess_exec(sys.executable, str(Path(__file__).resolve()), "--dialog", kind, self.folder, stdout=subprocess.PIPE, **HIDDEN)
             got = json.loads((await p.communicate())[0] or b"[]")
+        got = [str(Path(p)) for p in got]                             # the window writes C:/a/b, the page gets and sends C:\a\b
         if got:
             self.folder = str(Path(got[0]).parent)
             self.known.update(got)
@@ -392,8 +418,11 @@ class Bridge:
             camera = (folder, names)
         else:
             files = s.get("files") or []
-            if not files or not all(f in self.known and Path(f).is_file() for f in files):
+            if not files or not all(f in self.known for f in files):
                 raise Refused("先選檔案")
+            gone = [Path(f).name for f in files if not Path(f).is_file()]
+            if gone:
+                raise Refused("找不到 %s。檔案搬走了，或是記憶卡拔掉了" % gone[0])
         ident = str(len(self.jobs) + 1)
         job = self.jobs[ident] = {"id": ident, "do": do, "name": (camera[1] if camera else [Path(files[0]).name])[0], "count": len(camera[1]) if camera else len(files), "options": s.get("options") or {},
                                   "files": files, "out": [], "state": "run", "step": "準備中", "part": 0, "began": time.time(), "ended": 0, "proc": None}
@@ -455,7 +484,7 @@ class Bridge:
         if q.host not in ("127.0.0.1:%d" % self.port, "localhost:%d" % self.port) or q.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
             return web.Response(status=403, text="only from this computer")
         if q.path.startswith("/pc/") and q.path != "/pc/ping" and q.query.get("k") != self.key:
-            return web.Response(status=403, text="key")
+            return web.json_response({"error": "程式重新開過了，按 F5 重新整理這個頁面"}, status=403)
         try:
             return await handler(q)
         except Refused as e:
@@ -466,7 +495,7 @@ class Bridge:
 
     async def serve(self):
         self.http = aiohttp.ClientSession(auto_decompress=False)
-        app = web.Application(middlewares=[self.guard])
+        app = web.Application(middlewares=[self.guard], client_max_size=1 << 20)
         add = app.router.add_get
         add("/", self.page)
         add("/icon.png", self.icon)
@@ -475,6 +504,8 @@ class Bridge:
         add("/gp/hd2medialist", self.helper_or_camera)
         for path in ("/gp/{rest:.*}", "/videos/{rest:.*}", "/live/{rest:.*}"):
             add(path, self.forward)
+        add("/push/{rest:.*}", self.push)
+        app.router.add_post("/push/{rest:.*}", self.push)
         for name, fn in (("pick", self.pick), ("jobs", self.list_jobs), ("file", self.file), ("drives", self.list_drives)):
             add("/pc/" + name, fn)
         for name, fn in (("start", self.start), ("stop", self.stop), ("reveal", self.reveal), ("card", self.card)):
@@ -512,6 +543,7 @@ def main():
     a.add_argument("--port", type=int, default=8533)
     a.add_argument("--wifi", default="http://10.5.5.9", help="相機的 Wi-Fi 模組")
     a.add_argument("--web", default="http://10.5.5.9:8080", help="相機的網頁伺服器")
+    a.add_argument("--live", default="http://10.5.5.9:8554", help="相機的即時畫面")
     a.add_argument("--no-open", action="store_true", help="不要打開瀏覽器")
     a.add_argument("--home", type=Path, default=HOME, help="從相機下載的檔案放這裡")
     a.add_argument("--pick", type=Path, nargs="+", help=argparse.SUPPRESS)        # answers the file dialog, for tests
@@ -525,7 +557,7 @@ def main():
         return webbrowser.open(address)
 
     async def go():
-        b = Bridge(o.wifi, o.web, o.port, o.home, o.pick)
+        b = Bridge(o.wifi, o.web, o.live, o.port, o.home, o.pick)
         await b.serve()
         print("HERO3 工具：%s\n關掉這個視窗就會結束。" % address, flush=True)
         if not o.no_open:

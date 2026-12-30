@@ -23,7 +23,7 @@ final class Saver {
     private final Diary diary;
     private final List<String> todo = new ArrayList<>();
     private Thread thread;
-    private boolean stop, waiting, full;
+    private boolean stop, waiting, full, usual, lapse;
     private int done, bad, of;
     private long have, whole, rate;
     private String file = "";
@@ -40,17 +40,19 @@ final class Saver {
         again = what;
     }
 
-    /** 100GOPRO/GOPR0001.MP4 */
+    /** 100GOPRO/GOPR0001.MP4, or lapse:100GOPRO/G0010002.JPG */
     synchronized void add(List<String> files) {
         if (thread == null) {
             done = bad = of = 0;
-            stop = full = false;
+            stop = full = usual = lapse = false;
             todo.clear();
         }
         for (String f : files) {
-            if (f.matches("[A-Za-z0-9]+/[A-Za-z0-9_]+\\.[A-Za-z0-9]+") && !todo.contains(f)) {
+            if (f.matches("(lapse:)?[A-Za-z0-9]+/[A-Za-z0-9_]+\\.[A-Za-z0-9]+") && !todo.contains(f)) {
                 todo.add(f);
                 of++;
+                if (f.startsWith("lapse:")) lapse = true;
+                else usual = true;
             }
         }
         if (thread != null || todo.isEmpty()) return;
@@ -86,7 +88,7 @@ final class Saver {
         if (of == 0) return "null";
         boolean busy = thread != null;
         return "{\"busy\":" + busy + ",\"now\":" + Math.min(done + bad + (busy ? 1 : 0), of) + ",\"of\":" + of + ",\"bad\":" + (busy ? bad : of - done) + ",\"waiting\":" + waiting + ",\"full\":" + full
-                + ",\"rate\":" + (busy ? rate : 0) + ",\"part\":" + (whole > 0 ? String.format(java.util.Locale.ROOT, "%.3f", (double) have / whole) : "0") + "}";
+                + ",\"where\":\"" + (lapse ? usual ? Phone.USUAL + "」和「" + Phone.LAPSE : Phone.LAPSE : Phone.USUAL) + "\",\"rate\":" + (busy ? rate : 0) + ",\"part\":" + (whole > 0 ? String.format(java.util.Locale.ROOT, "%.3f", (double) have / whole) : "0") + "}";
     }
 
     private void run() {
@@ -120,7 +122,8 @@ final class Saver {
         phone.saving(false);
     }
 
-    private boolean copy(String file) throws Full {
+    private boolean copy(String what) throws Full {
+        String file = what.substring(what.indexOf(':') + 1), folder = file.equals(what) ? Phone.USUAL : Phone.LAPSE;
         Phone.Slot slot = null;
         OutputStream out = null;
         int tries = 0;
@@ -139,7 +142,7 @@ final class Saver {
                         long when = c.getLastModified();        // the camera calls its local time GMT
                         if (when > 0) when -= java.util.TimeZone.getDefault().getOffset(when);
                         try {
-                            slot = phone.shelf(file, all, when);
+                            slot = phone.shelf(folder, file, all, when);
                             if (slot == null) return true;
                             out = slot.out();
                         } catch (IOException e) {

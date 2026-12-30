@@ -35,6 +35,7 @@ public final class MainActivity extends Activity {
     private static final long PATIENCE = 8000;                          // how long the camera's Wi-Fi is kept for somebody who left the app
     private final Handler later = new Handler(Looper.getMainLooper());
     private FrameLayout frame;
+    Picture picture;                                                    // the live one, under the page
     private WebView web;
     private View film;                                                  // a clip that fills the screen
     private WebChromeClient.CustomViewCallback filmOver;
@@ -47,7 +48,9 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         frame = new FrameLayout(this);
+        frame.setBackgroundColor(getColor(R.color.shell));
         setContentView(frame);
+        picture = new Picture(frame);
         usual = getWindow().getDecorView().getSystemUiVisibility();
         bars();
         try {
@@ -85,7 +88,7 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("SetJavaScriptEnabled")
     private void prepare() {
-        web.setBackgroundColor(getColor(R.color.shell));
+        web.setBackgroundColor(0);                                      // the page paints itself, except where the picture is
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -291,6 +294,7 @@ public final class MainActivity extends Activity {
             frame.removeView(web);
             web.destroy();
         }
+        picture.end();
         super.onDestroy();
     }
 }

@@ -2,12 +2,14 @@
 
 * camera/.. commands are answered by the original machine code of HD3.03.03.00, run by firmware/tests/armemu.py
 * /gp/gpExec follows the disassembled original (parameter order, lengths, decoding, quotes)
-* start.sh and api.sh are the real files from the card, run by a real shell; only paths, mount and wget are redirected
-* the scripts on the card run in the original's own shell (firmware/tests/camshell.py), at the start and when a colour look is chosen
+* start.sh and api.sh are the real files from the card, run by a real shell; only paths, mount and live are redirected
+* app/live is a program for the camera's processor.  Camera.program and Camera.pushing do its work here, firmware/tests/test_live.py tries the program itself
+* the scripts on the card run in the original's own shell with its rules for tasks (firmware/tests/camshell.py), when it is switched on
+* a message to the main system while it runs (SendToItron) freezes it, and some seconds later it has restarted itself: what 1.2 and 1.3 did to a real one
 * the live picture has the original's tables, packets and file names, and the web server forgets as little as the original's (stream.py, Memory)
 Not the real thing: recording, what the preview shows and everything that needs hardware are acted out.
 
-python app/tests/fakecam.py [--wifi 8010] [--web 8080] [--card FOLDER]
+python app/tests/fakecam.py [--wifi 8010] [--web 8080] [--push 8554] [--card FOLDER]
 """
 import argparse
 import asyncio
@@ -23,9 +25,12 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from collections import OrderedDict
 from pathlib import Path
-from urllib.parse import unquote_to_bytes
+from urllib.parse import quote, unquote_to_bytes
+import aiohttp
+import yarl
 from aiohttp import web
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,7 +58,9 @@ def handlers():
 
 
 def cube(n):
-    """stands for the camera's own colour table n (0-4, for high ISO 5-9): 16 x 16 x 16 x (r, g, b), 10 bits each, blue runs fastest"""
+    """stands for the camera's own colour table n (0-4, for high ISO 5-9): 16 x 16 x 16 x (r, g, b), 10 bits each, blue runs fastest.
+    Two of the first five are there twice"""
+    n = {2: 1, 4: 3}.get(n, n)
     out, more = [], 1.1 + 0.05 * n
     for i in range(4096):
         rgb = [(i >> s & 15) * 1023 / 15 for s in (8, 4, 0)]
@@ -63,7 +70,9 @@ def cube(n):
     return bytes([0xC0 + n]) * 128 + struct.pack("<4096I", *out) + bytes([0xD0 + n]) * 1024
 
 
-look.MD5 = hashlib.md5(b"".join(cube(i) for i in range(5)) + cube(6)).hexdigest()      # the real ones are the maker's and stay in the camera
+look.MD5 = hashlib.md5(b"".join(cube(i) for i in range(5))).hexdigest()      # the real ones are the maker's and stay in the camera
+SCENE = 18                                                                     # what the user's HERO3 films in: it uses the second of the three sets of tables
+SMALL = {(3, 0), (3, 2), (3, 3), (3, 4), (3, 7), (1, 7), (1, 6)}                     # VV, FS: while it records these, a small picture is there too
 VIEWFINDER = {7: 0x35, 30: 0x32, 33: 0x2C, 35: 0x2C, 34: 0x2D, 36: 0x2D, 37: 0x32, 38: 0x31, 39: 0x31, 41: 0x33, 42: 0x33, 43: 0x33}      # C0429E7C: which one goes with the mode that is recorded; all others 0x30
 
 
@@ -89,7 +98,7 @@ class Rtos:
         h[0xC01747F8] = lambda c: (c.wb(CFG, c.rb(CFG + 0xA1)), 0)[1]
         h[0xC01AB878] = lambda c: 1
         h[0xC030D2F4] = lambda c: 0 if self.card else 0xFFFFFFFF
-        h[0xC033065C] = lambda c: int(time.time() - self.busy_since) if self.recording else 0
+        h[0xC033065C] = lambda c: self.shown()
         h[0xC01ABA3C] = lambda c: self.photos_left
         h[0xC0330674] = lambda c: self.minutes * 60
         h[0xC0308514] = lambda c: self.videos
@@ -99,6 +108,20 @@ class Rtos:
         c.put(CFG + 0xAD, b"HERO3 Black\0")
         for code, v in (("PT", 0), ("VV", 3), ("FS", 7), ("FV", 0), ("BS", 2), ("LB", 2), ("PR", 5), ("BU", 4), ("TI", 5), ("DM", 0)):
             self.run(code, bytes([v]))
+
+    def lapse(self):
+        """the seconds between two pictures while a time-lapse runs, otherwise 0"""
+        return (.5, 1, 2, 5, 10, 30, 60)[self.c.rb(CFG + 0x95)] if self.recording and self.c.rb(SYS + 0x49) == 3 else 0
+
+    def shown(self):
+        """the time in the status, from the camera's little screen: how long it has been filming.  In a time-lapse with 2 s or more between the pictures
+        it is something else, the seconds until the next one (C032650C), and with less it stays 0"""
+        gone, every = int(time.time() - self.busy_since) if self.recording else 0, self.lapse()
+        return gone if not every else -gone % every if every > 1 else 0
+
+    def taken(self):
+        """pictures of the time-lapse that is running: one at once, one more whenever that countdown is over"""
+        return 1 + int((time.time() - self.busy_since) / self.lapse()) if self.lapse() else 0
 
     def run(self, code, payload=b""):
         """-> status, data"""
@@ -125,6 +148,8 @@ class Rtos:
                 return b"\0" if ok else b"\1"
             self.c.ww(0xC09E0174, self.percent)
             self.c.wb(SYS + 0x74, self.charging)
+            for i in (0, 1):
+                self.c.wb(SYS + 0x54 + i, self.photos + self.taken() >> 8 * i & 255)
             status, data = self.run(code, payload)
             if code == "CM" and status == 0:
                 self.c.wb(SYS + 0x49, payload[0])
@@ -138,15 +163,41 @@ class Rtos:
             return bytes([status]) + data
 
 
+PROGRAM = r'''#!/bin/sh
+# stands for app/live
+at=http://127.0.0.1:%d/live
+proc=%s/proc
+case $1 in
+ask)
+	code=$(curl -s --globoff -m 20 -o "$0.$$" -w '%%{http_code}' "$at/ask?$2")
+	[ "$code" != 200 ] || cat "$0.$$"
+	rm -f "$0.$$"
+	[ "$code" != 200 ] || exit 0
+	[ "$code" -gt 400 ] && [ "$code" -lt 600 ] && exit $((code - 400))
+	exit 104 ;;
+idle) exit $(curl -s -m 20 "$at/idle?$2" || echo 104) ;;
+do) curl -s "$at/do?${2##*/}" ;;
+save) curl -s "$at/save" > "$2" ;;
+serve)
+	curl -s "$at/serve?$(cat "$2")"
+	mkdir -p $proc/4242
+	echo "4242 (live) S 1" > $proc/4242/stat
+	echo 4242 > "${0%%/*}/pid" ;;
+*) exit 1 ;;
+esac
+'''
+
+
 class Linux:
     """the other half of the camera: a file tree, gpExec and the CGI folder"""
 
     def __init__(self, root, card, wifi_port):
         self.root, self.port = Path(root), wifi_port
-        for d in ("tmp", "proc", "usr/local/gopro/bin", "usr/local/gopro/cgi-bin", "bin", "var/www/live", "stub", "run"):
+        for d in ("tmp", "proc/sys/kernel/random", "usr/local/gopro/bin", "usr/local/gopro/cgi-bin", "bin", "var/www/live", "stub", "run"):
             (self.root / d).mkdir(parents=True, exist_ok=True)
         self.card = Path(card)
         self.put("proc/uptime", "123.45 100.00\n")
+        self.put("proc/sys/kernel/random/uuid", "%s\n" % uuid.uuid4())
         self.put("proc/stat", "cpu 1 2 3 4 %f\n" % time.time())
         self.put("proc/mounts", "tmpfs /tmp tmpfs rw 0 0\n")
         self.put("bin/sh", "")
@@ -159,10 +210,10 @@ class Linux:
         r = self.posix(self.root)
         self.put("stub/mount", '#!/bin/sh\n[ "$1" = --bind ] && [ $# = 3 ] || { echo "mount: $*" >&2; exit 1; }\n[ -e "$2" ] && [ -e "$3" ] || exit 1\necho "none ${3#%s} tmpfs rw 0 0" >> %s/proc/mounts\necho "${2#%s} ${3#%s}" >> %s/run/binds\n' % (r, r, r, r, r))
         self.put("stub/setsid", '#!/bin/sh\nexec "$@"\n')
-        self.put("stub/wget", '#!/bin/sh\n# only what BusyBox 1.19.3 knows\n[ "$1" = -q ] && [ "$2" = -T ] && [ "$4" = -O ] && [ "$5" = - ] && [ $# = 6 ] || { echo "wget: $*" >&2; exit 1; }\nurl="$6"\ncase "$url" in http://10.9.9.9/*) ;; *) exit 1 ;; esac\nexec curl -s -f --globoff -m "$3" "http://127.0.0.1:%d/${url#http://10.9.9.9/}"\n' % wifi_port)
+        self.put("stub/live", PROGRAM % (wifi_port, r))
         self.put("stub/SendToItron", "#!/bin/sh\nexec curl -s -f -m 20 http://127.0.0.1:%d/itron/$1\n" % wifi_port)
-        self.put("stub/usleep", "#!/bin/sh\n[ $1 = 200000 ] && exec sleep 0.2\n")
-        for n in ("mount", "setsid", "wget", "SendToItron", "usleep"):
+        self.put("stub/usleep", "#!/bin/sh\n[ $1 -lt 100000 ] && exec sleep 0.04\n")
+        for n in ("mount", "setsid", "live", "SendToItron", "usleep"):
             os.chmod(self.root / "stub" / n, 0o755)
         self.commands = []
 
@@ -177,20 +228,26 @@ class Linux:
     def local(self, text):
         """the camera's paths -> the test folder"""
         r = self.posix(self.root)
-        text = text.replace("/tmp/fuse_d", "@CARD@")
+        text = text.replace("$CARD/app/live", r + "/stub/live").replace("/tmp/fuse_d", "@CARD@")
         text = re.sub(r"(?<![\w.}])/(tmp|proc|usr/local/gopro|var/www)/", lambda m: r + "/" + m.group(1) + "/", text)
         text = re.sub(r"(?<![\w.}])/tmp\b", r + "/tmp", text)
         return text.replace("@CARD@", self.posix(self.card))
 
+    def fit(self, text, api):
+        """a copy that a shell here can run -> its place.  api: the script that goes on in the background"""
+        fd, tmp = tempfile.mkstemp(suffix=".sh", dir=self.root / "run")
+        with os.fdopen(fd, "w", newline="\n") as f:
+            f.write("PATH=%s:$PATH\n" % self.posix(self.root / "stub").replace(" ", "\\ ") + self.local(text).replace("setsid /bin/sh $D/api", "setsid %s %s" % (self.posix(self.sh).replace(" ", "\\ "), api)).replace("exec $D/original", "exec sh $D/original"))
+        return tmp.replace("\\", "/")
+
     def shell(self, script, env=None, wait=True):
         """runs a script file of the camera"""
         text = Path(script).read_text(encoding="ascii")
-        fd, tmp = tempfile.mkstemp(suffix=".sh", dir=self.root / "run")
-        with os.fdopen(fd, "w", newline="\n") as f:
-            f.write("PATH=%s:$PATH\n" % self.posix(self.root / "stub").replace(" ", "\\ ") + self.local(text).replace("setsid /bin/sh $D/api", "setsid %s $0" % self.posix(self.sh).replace(" ", "\\ ")).replace("exec $D/original", "exec sh $D/original"))
+        api = self.fit((self.card / "app" / "api.sh").read_text(encoding="ascii"), "$0") if "H3B_BEGIN=1 setsid" in text else "$0"      # start.sh begins the other one
+        tmp = self.fit(text, api)
         e = {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "TEMP", "TMP", "WINDIR", "COMSPEC")}
         e.update(PATH=os.pathsep.join([str(Path(self.sh).parent), str(Path(self.sh).parent.parent / "usr" / "bin"), str(Path(self.sh).parent.parent / "ucrt64" / "bin"), str(Path(self.sh).parent.parent / "mingw64" / "bin"), os.environ.get("PATH", "")]), LC_ALL="C", **(env or {}))
-        return subprocess.run([self.sh, tmp.replace("\\", "/")], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=60)
+        return subprocess.run([self.sh, tmp], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=60)
 
     def real(self, path):
         """follows the bind mounts of single files"""
@@ -282,9 +339,11 @@ class Camera:
         self.slow, self.woke = False, 0.0                         # slow: starting up takes as long as in the real one
         self.speed, self.cut = 0, False                           # bytes a second for files, 0: no limit
         self.folders, self.asking, self.takes, self.sulks, self.until, self.asked = True, 0, 0.0, 45, 0.0, []      # the list of films and photos, see medialist
-        self.fragile = False                                      # a camera that does not bear a bigger live picture
+        self.fragile, self.back, self.frozen = False, 3, 0        # fragile: does not bear a bigger live picture.  back: seconds until it has restarted itself
+        self.runs = 60                                            # for how many seconds its start script can work before it is switched off again
         self.memory, self.served, self.away, self.told = Memory(), False, 0.0, None
-        atexit.register(lambda: self.preview and self.preview.stop())
+        self.key, self.small, self.viewers, self.worn, self.port = None, None, 0, [], wifi_port      # the key of the push program while it runs; the small picture while it records; the looks it was given
+        atexit.register(lambda: [p.stop() for p in (self.preview, self.small) if p])
         self.rtos = Rtos()
         self.root = Path(root or tempfile.mkdtemp(prefix="fakecam"))
         if not root:
@@ -298,15 +357,15 @@ class Camera:
         """switching on: the original shell runs autoexec.ash from the card and writes its log there"""
         with self.booting:
             (self.card / "h3b" / "log.txt").unlink(missing_ok=True)
-            sh = self.shell = camshell.Shell(bytes(build.stock_firmware()[1].b), {"z:\\a5s_cc_3d_color_0_%s_%d.bin" % (kind, i): cube(n + i) for n, kind in ((0, "still"), (5, "hiiso")) for i in range(5)})
+            sh = self.shell = camshell.Running(bytes(build.stock_firmware()[1].b), {"z:\\a5s_cc_3d_color_%d_%s_%d.bin" % (s, kind, i): cube(n + i) for s in range(3) for n, kind in ((0, "still"), (5, "hiiso")) for i in range(5)})
             use = lambda: sh.cpu.put(P.AAA_LIVE, sh.cpu.mem(P.AAA_STATIC, 0x60))   # what a mode change does
             use()
             sh.stubs["t"] = lambda av: use() if av[:3] == ["t", "app", "appmode"] else av[1] == "cal"
             sh.stubs["ver"] = lambda av: None
             if (self.card / "autoexec.ash").is_file():
-                self.with_card(sh.boot)
+                self.with_card(lambda: sh.power_on(self.runs))
             for high in (0, 1):                                   # the card is faster: only now the camera sets up its picture and reads its colours
-                sh.cpu.call(0xC04240E4, 0xFE, high, limit=1_000_000)
+                sh.cpu.call(0xC04240E4, SCENE, high, limit=1_000_000)
             for i in range(4):
                 self.rtos.c.ww(look.BATTERY + 4 * i, sh.cpu.rw(look.BATTERY + 4 * i))
 
@@ -324,15 +383,20 @@ class Camera:
                 f.parent.mkdir(exist_ok=True)
                 f.write_bytes(bytes(data))
 
-    def itron(self, number):
-        """a message from Linux to the main system"""
-        with self.booting:
-            if self.shell:
-                self.with_card(lambda: self.shell.from_linux(int(number, 0)))
+    def freeze(self):
+        """nothing moves any more, until it has restarted itself"""
+        def back():
+            time.sleep(self.back)
+            self.asleep()
+            self.boot()
+            self.on, self.radio, self.woke = True, True, time.time()
+        if self.on:
+            self.on, self.radio, self.frozen = False, False, self.frozen + 1
+            threading.Thread(target=back, daemon=True).start()
 
     def colours(self):
         """the tables 0, 1, 3 for low and 1 for high ISO that the camera uses now"""
-        return [self.shell.cpu.mem(a, look.CUBE) for a in (look.CUBES, look.CUBES + look.CUBE, look.CUBES + 3 * look.CUBE, look.CUBES_HIGH_ISO + look.CUBE)]
+        return [self.shell.cpu.mem(look.CUBES + i * look.CUBE, look.CUBE) for i in (0, 1, 3, 6)]
 
     # ---- the card
     def media(self):
@@ -355,6 +419,17 @@ class Camera:
         f.write_bytes(old[-1].read_bytes() if old else b"")
         self.count()
 
+    def new_group(self, n):
+        """the pictures of a time-lapse: G001.... is the first series on the card, and the numbers of the files go on"""
+        old = [p.stem for p in self.media()]
+        first, group = 1 + max([int(s[4:]) for s in old] or [0]), 1 + max([int(s[1:4]) for s in old if s[0] == "G" and s[1:4].isdigit()] or [0])
+        like = [p.read_bytes() for p in self.media() if p.suffix.upper() == ".JPG"]
+        d = self.card / "DCIM" / "100GOPRO"
+        d.mkdir(parents=True, exist_ok=True)
+        for i in range(n):
+            (d / ("G%03d%04d.JPG" % (group, first + i))).write_bytes(like[-1].replace(bytes([13]) + bytes(191), bytes([10]) + bytes(191), 1) if like else b"")
+        self.count()
+
     def act(self, code, p):
         """what the commands do in the world outside the settings"""
         r = self.rtos
@@ -363,9 +438,18 @@ class Camera:
             if p == b"\1" and mode == 0 and not r.recording:
                 r.recording, r.busy_since = True, time.time()
                 self.stream(False)
+                if (r.run("sx")[1][49], r.run("sx")[1][50]) in SMALL:
+                    self.small = stream.Preview(tempfile.mkdtemp(dir=self.root), "432x240")
+            elif p == b"\1" and mode == 3 and not r.recording:
+                r.recording, r.busy_since = True, time.time()
+            elif p == b"\0" and r.recording and mode == 3:
+                n, r.recording = r.taken(), False
+                self.new_group(n)
             elif p == b"\0" and r.recording:
                 r.recording = False
+                self.small = self.small and self.small.stop()
                 self.new_file(".MP4")
+                self.stream(True)
             elif p == b"\1" and mode in (1, 2):
                 self.new_file(".JPG")
         elif code == "VV" and self.preview:                       # a new picture size starts the preview again
@@ -411,8 +495,7 @@ class Camera:
                 self.served, self.away, self.memory = True, time.time() + 1, Memory()
             size, fps, each, kbit = self.viewfinder()
             if self.fragile and int(size.split("x")[1]) > 240:
-                self.on = self.radio = False                      # nothing moves any more until its battery is taken out
-                return
+                return self.freeze()
             self.preview = stream.Preview(self.root / "var" / "www" / "live", size, fps, each, kbit)
 
     def viewfinder(self):
@@ -420,7 +503,7 @@ class Camera:
         c = self.shell.cpu if self.shell else self.rtos.c
         mode, pal = VIEWFINDER.get(self.rtos.c.rb(CFG + 2), 0x30), self.rtos.run("sx")[1][17] >> 5 & 1
         w, h, _, rate = (c.rw(view.SIZES[pal] + 20 * mode + 4 * i) for i in range(1, 5))
-        return "%dx%d" % (w, h), {1: "30000/1001", 24: "24000/1001", 25: "25"}[rate], c.rw(view.GROUP), 1000 * struct.unpack("<f", c.mem(P.BITRATE + 0x40 * mode + 4, 4))[0]
+        return "%dx%d" % (w, h), {24: "24000/1001", 25: "25"}.get(rate, "30000/1001"), min(8, c.rw(view.GROUP[0])), 1000 * struct.unpack("<f", c.mem(P.BITRATE + 0x40 * mode + 4, 4))[0]
 
     # ---- the Wi-Fi module
     async def wifi(self, q):
@@ -475,8 +558,104 @@ class Camera:
             await asyncio.sleep(0.2)
 
     async def from_linux(self, q):
-        await asyncio.to_thread(self.itron, q.match_info["number"])
+        self.freeze()
         return web.Response(text="ok")
+
+    # ---- the program app/live, see firmware/src/live.c
+    async def program(self, q):
+        what, arg = q.match_info["what"], q.rel_url.raw_query_string
+        if what in ("ask", "idle"):
+            async def get(path):
+                async with aiohttp.ClientSession() as s, s.get(yarl.URL("http://127.0.0.1:%d%s" % (self.port, path), encoded=True)) as r:
+                    return r.status, await r.read()
+            name, given, p = arg.partition("=")
+            code, body = await get("/bacpac/sd")
+            code, body = await get("/%s?t=%s%s" % (name, quote(body[2:2 + body[1]].decode(), safe=""), "&p=" + p if given else ""))
+            return web.Response(status=code, body=body) if what == "ask" else web.Response(text=str(9 * (body[29] == 1) if code == 200 else 104))
+        if what == "do":
+            return web.Response(text="%d\n" % self.carry((self.card / "h3b" / arg).read_text()))
+        if what == "save":
+            return web.Response(body=self.cpu().mem(look.CUBES, 5 * look.CUBE))
+        self.key = arg
+        return web.Response(text="")
+
+    def cpu(self):
+        return self.shell.cpu if self.shell else self.rtos.c
+
+    def carry(self, text, deep=0):
+        """the lines of a script that write into the memory, and those of the scripts it calls"""
+        n, c = 0, self.cpu()
+        for w in (line.split() for line in text.split("\n")):
+            act = {"writel": c.ww, "writew": c.wh, "writeb": c.wb}.get(w[0]) if w else None
+            if act:
+                act(int(w[1], 0), int(w[2], 0))
+                n += 1
+            elif w and w[0].startswith("d:\\h3b\\") and deep < 3:
+                n += self.carry((self.card / "h3b" / w[0][7:]).read_text(), deep + 1)
+        return n
+
+    def paint(self, tables):
+        c, now = self.cpu(), [self.cpu().mem(look.CUBES + i * look.CUBE, look.CUBE) for i in range(5)]
+        if any(a[:128] != b[:128] or a[16512:] != b[16512:] for a, b in zip(now, tables)):
+            return False
+        c.put(look.CUBES, b"".join(tables))
+        return True
+
+    def wear(self, data):
+        head, _, tables = data.partition(b"\n\n")
+        name, _, lines = head.partition(b"\n")
+        if tables and (len(tables) != 3 * look.CUBE or not self.paint([tables[i * look.CUBE:(i + 1) * look.CUBE] for i in (0, 1, 1, 2, 2)])):
+            return False
+        if tables:
+            (self.root / "tmp/h3b/tables").write_bytes(tables)
+        self.carry(lines.decode())
+        (self.root / "tmp/h3b/look").write_bytes(name + b"\n")
+        self.worn.append(name.decode())
+        return True
+
+    async def pushing(self, q):
+        await self.air()
+        what, key = q.match_info.get("what", ""), self.key
+        if not self.on or key is None:
+            q.transport.abort()
+            return web.Response(status=503)
+        if q.match_info["key"] != key:
+            return web.Response(status=403)
+        if q.method == "POST":
+            return web.Response(status=200 if self.wear(await q.read()) else 409)
+        if what in ("plain", "mine"):
+            own, kept = self.root / "tmp/h3b/own", self.root / "tmp/h3b/tables"
+            t, order = (own, range(5)) if what == "plain" else (kept, (0, 1, 1, 2, 2))
+            ok = not t.is_file() and what == "mine" or t.is_file() and self.paint([t.read_bytes()[i * look.CUBE:(i + 1) * look.CUBE] for i in order])
+            return web.Response(status=200 if ok else 409)
+        if what:
+            return web.Response(text="%d" % (time.time() * 1000 % 1e9))
+        way = q.transport                                         # by hand: it sends no pieces with lengths before them, as aiohttp does
+        way.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n")
+        self.viewers += 1                                         # whoever comes last gets it
+        me, source, last, said = self.viewers, None, -1, 0
+
+        def record(kind, data, t=0, lost=0):
+            ms = int(time.time() * 1000) & 0xFFFFFFFF
+            return struct.pack("<2sBB5I", b"H3", kind, lost, len(data), t, ms, ms, 0) + data
+        while self.on and me == self.viewers and self.key == key and not way.is_closing():
+            now = self.preview or self.small
+            if now is not source:
+                source, last = now, None
+            shots = list(source.recent) if source else []
+            if last is None and shots:
+                whole = [n for n, nal, t in shots if any(u[0] & 31 == 5 for u in nal)]
+                last = whole[-1] - 1 if whole else None
+            for n, nal, t in shots:
+                if last is not None and n > last:
+                    way.write(record(any(u[0] & 31 == 5 for u in nal), b"\0\0\0\1\x09\x10" + b"".join(b"\0\0\0\1" + u for u in nal), t))
+                    last = n
+            if time.time() - said > 2:
+                said = time.time()
+                way.write(record(2, b"picture %d film %d" % (last or 0, self.rtos.recording)))
+            await asyncio.sleep(0.004)
+        way.close()
+        return web.Response()
 
     async def button(self, q):
         """the buttons on the camera, for tests: /button/wifi  /button/power  /button/shutter  /button/slow  /button/crawl  /button/cut"""
@@ -503,13 +682,15 @@ class Camera:
         """Linux and its memory disk are gone"""
         self.rtos.recording, self.shell = False, None
         self.stream(False)
-        self.served, self.memory = False, Memory()
+        self.served, self.memory, self.key, self.small = False, Memory(), None, self.small and self.small.stop()
         self.linux.links.clear()
+        shutil.rmtree(self.root / "proc" / "4242", ignore_errors=True)
         for f in (self.root / "var" / "www" / "live").iterdir():
             f.unlink()
         shutil.rmtree(self.root / "tmp" / "h3b", ignore_errors=True)
         (self.root / "run" / "binds").unlink(missing_ok=True)
         self.linux.put("proc/mounts", "tmpfs /tmp tmpfs rw 0 0\n")
+        self.linux.put("proc/sys/kernel/random/uuid", "%s\n" % uuid.uuid4())
 
     # ---- the web server (port 8080 from outside)
     def folder_page(self, path, folder):
@@ -655,17 +836,21 @@ class Camera:
             q.transport.close()
         return r
 
-    async def serve(self, wifi_port, web_port, host="127.0.0.1"):
+    async def serve(self, wifi_port, web_port, push_port=None, host="127.0.0.1"):
         @web.middleware
         async def there(q, handler):
             if time.time() < self.away:
                 q.transport.abort()
                 return web.Response(status=503)
             return await handler(q)
-        a, b = web.Application(), web.Application(middlewares=[there])
+        a, b, c = web.Application(), web.Application(middlewares=[there]), web.Application()
         a.router.add_get("/{kind:camera|bacpac}/{code}", self.wifi)
         a.router.add_get("/button/{name}", self.button)
         a.router.add_get("/itron/{number}", self.from_linux)
+        a.router.add_get("/live/{what}", self.program)
+        c.router.add_get("/{key}", self.pushing)
+        c.router.add_get("/{key}/{what:now|plain|mine}", self.pushing)
+        c.router.add_post("/{key}/{what:look}", self.pushing)
         b.router.add_get("/gp/{name}", self.gp)
         b.router.add_get("/videos/{path:.*}", self.files)
         b.router.add_get("/live/{path:.*}", self.live)
@@ -674,10 +859,21 @@ class Camera:
             if answer.last_modified:
                 answer.last_modified = answer.last_modified.timestamp() + time.localtime().tm_gmtoff
         b.on_response_prepare.append(local)
-        self.runners = [web.AppRunner(a), web.AppRunner(b)]
-        for r, port in zip(self.runners, (wifi_port, web_port)):
+        self.port, self.runners = wifi_port, []
+        for r, port in ((web.AppRunner(a), wifi_port), (web.AppRunner(b), web_port), (web.AppRunner(c), push_port)):
+            if port is None:
+                continue
+            self.runners.append(r)
             await r.setup()
             await web.TCPSite(r, host, port).start()
+
+
+def noted(jpeg, how):
+    """a photo with the note that the camera writes into each: how it was taken, at byte 1264 (C033778C: 9 burst, 10 time-lapse, 11 held, 13 single)"""
+    at = lambda *v: struct.pack(">HHHII", 1, *v) + bytes(4)                     # a list with one entry, and none after it
+    tiff = b"MM\0*\0\0\0\x08" + at(0x8769, 4, 1, 26) + at(0x927C, 7, 192, 1252)
+    block = b"Exif\0\0" + tiff.ljust(1252, b"\0") + bytes([how]).ljust(192, b"\0")
+    return jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(block) + 2) + block + jpeg[2:]
 
 
 def sample(card, clips=True):
@@ -689,7 +885,7 @@ def sample(card, clips=True):
     d = card / "DCIM" / "100GOPRO"
     d.mkdir(parents=True, exist_ok=True)
     (card / "app").mkdir(exist_ok=True)
-    for f in ("index.html", "icon.png", "start.sh", "api.sh"):
+    for f in ("index.html", "icon.png", "start.sh", "api.sh", "live"):
         if (ROOT / "app" / f).exists():
             shutil.copy(ROOT / "app" / f, card / "app" / f)
     for name, data in sdcard.library(build.stock_firmware()[1]).items():
@@ -701,7 +897,7 @@ def sample(card, clips=True):
         hill = 0.55 - 0.12 * np.abs(np.sin(x * 7 + n)) - 0.05 * np.abs(np.sin(x * 19 + 2 * n))
         im = np.where((y > hill)[..., None], np.stack([60 + 30 * x, 110 - 40 * y, 80 + 50 * np.sin(n + x * 3)], -1), np.stack([225 - 60 * y, 190 + 40 * y, 150 + 90 * y], -1))
         cv2.putText(im := im.clip(0, 255).astype(np.uint8), name[:8], (40, h - 56), cv2.FONT_HERSHEY_SIMPLEX, 2.5, (245, 245, 245), 6)
-        cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tofile(d / name)
+        (d / name).write_bytes(noted(cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes(), 13 if name.startswith("GOPR") else 9))
     names = [("GOPR0003.JPG", 3)] + [("G001%04d.JPG" % i, i) for i in range(4, 14)] + [("GOPR0014.JPG", 14), ("GOPR0016.JPG", 16)]
     for n, i in names:
         photo(n, i)
@@ -736,6 +932,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--wifi", type=int, default=8010)
     a.add_argument("--web", type=int, default=8080)
+    a.add_argument("--push", type=int, default=8554)
     a.add_argument("--card", type=Path, help="folder that plays the memory card; without it a sample card is made")
     o = a.parse_args()
     fresh = not o.card
@@ -748,7 +945,7 @@ def main():
     threading.Thread(target=cam.boot, daemon=True).start()
 
     async def run():
-        await cam.serve(o.wifi, o.web)
+        await cam.serve(o.wifi, o.web, o.push)
         print("camera ready: http://127.0.0.1:%d/videos/app/" % o.web, flush=True)
         await asyncio.Event().wait()
     asyncio.run(run())

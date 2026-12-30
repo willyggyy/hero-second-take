@@ -10,6 +10,7 @@
 import subprocess
 import tempfile
 import threading
+from collections import deque
 from pathlib import Path
 
 TABLES = b"".join(bytes.fromhex(x).ljust(188, b"\xff") for x in (
@@ -148,7 +149,7 @@ class Preview(threading.Thread):
         self.folder, self.writer, self.size, self.each = Path(folder), Writer(step), size, each
         self.seconds = step * each / 90000
         self.encoder = subprocess.Popen(encoder(size, fps, True, None, each, kbit), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
-        self.over, self.count = False, 0
+        self.over, self.count, self.recent = False, 0, deque(maxlen=64)      # recent: for the push program, (number, NAL units, time)
         self.start()
 
     def run(self):
@@ -157,6 +158,7 @@ class Preview(threading.Thread):
             if self.over:
                 return
             group.append(shot)
+            self.recent.append((*shot, self.writer.start + int(shot[0] * self.writer.step)))
             if len(group) < self.each:
                 continue
             (self.folder / ("amba_hls-%d.ts" % (self.count % RING + 1))).write_bytes(self.writer.piece(group))

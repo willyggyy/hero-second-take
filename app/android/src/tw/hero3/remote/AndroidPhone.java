@@ -23,6 +23,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSpecifier;
 import android.os.Build;
@@ -46,6 +47,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.function.Consumer;
 
 /** The real phone: Wi-Fi, gallery, sharing. */
 final class AndroidPhone implements Phone {
@@ -229,6 +231,37 @@ final class AndroidPhone implements Phone {
         if (a != null) a.hold(awake, keys);
     }
 
+    @Override
+    public boolean shows() {
+        return screen != null;
+    }
+
+    @Override
+    public String show(InputStream pictures, Runnable quit, Consumer<String> ear) {
+        MainActivity a = screen;
+        return a == null ? "phone: nobody looks" : a.picture.show(pictures, quit, this::signal, ear);
+    }
+
+    @Override
+    public void place(int[] box) {
+        MainActivity a = screen;
+        if (a != null) a.picture.place(box);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public int[] signal() {
+        WifiInfo w = wifi.getConnectionInfo();                          // what the network itself tells about it is as old as the connection
+        if (w == null || w.getRssi() < -126) return null;
+        return Build.VERSION.SDK_INT < 29 ? new int[]{w.getRssi(), 0, w.getLinkSpeed()} : new int[]{w.getRssi(), w.getRxLinkSpeedMbps(), w.getTxLinkSpeedMbps()};
+    }
+
+    @Override
+    public byte[] shot() {
+        MainActivity a = screen;
+        return a == null ? null : a.picture.shot(240);
+    }
+
     /* ---- the gallery */
 
     private void remember(Uri u) {
@@ -238,11 +271,11 @@ final class AndroidPhone implements Phone {
     }
 
     @Override
-    public Slot shelf(String file, long size, long when) throws IOException {
+    public Slot shelf(String folder, String file, long size, long when) throws IOException {
         String name = file.substring(file.indexOf('/') + 1);
         boolean film = name.toUpperCase(Locale.ROOT).endsWith(".MP4");
         if (size > 0 && Environment.getExternalStorageDirectory().getUsableSpace() < size + (100 << 20)) throw new IOException("no space for " + size + " bytes");
-        return Build.VERSION.SDK_INT >= 29 ? gallery(name, film, size, when) : folder(name, film, size, when);
+        return Build.VERSION.SDK_INT >= 29 ? gallery(folder, name, film, size, when) : directory(folder, name, film, size, when);
     }
 
     private static long zone(long when) {
@@ -250,10 +283,10 @@ final class AndroidPhone implements Phone {
     }
 
     @TargetApi(29)
-    private Slot gallery(String name, boolean film, long size, long when) throws IOException {
+    private Slot gallery(String folder, String name, boolean film, long size, long when) throws IOException {
         ContentResolver r = context.getContentResolver();
         Uri shelf = film ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-        String place = Environment.DIRECTORY_DCIM + "/HERO3/";
+        String place = Environment.DIRECTORY_DCIM + "/" + folder + "/";
         try (Cursor c = r.query(shelf, new String[]{MediaStore.MediaColumns._ID}, "relative_path=? AND _display_name=? AND _size=?", new String[]{place, name, "" + size}, null)) {
             if (c != null && c.moveToFirst()) {
                 remember(ContentUris.withAppendedId(shelf, c.getLong(0)));
@@ -315,7 +348,7 @@ final class AndroidPhone implements Phone {
     }
 
     /** before Android 10 the gallery is a folder, and the person has to allow it */
-    private Slot folder(String name, boolean film, long size, long when) throws IOException {
+    private Slot directory(String folder, String name, boolean film, long size, long when) throws IOException {
         allowed = null;
         MainActivity a = screen;
         for (int i = 0; context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED; i++) {
@@ -327,7 +360,7 @@ final class AndroidPhone implements Phone {
                 throw new IOException("stopped");
             }
         }
-        File d = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "HERO3"), done = new File(d, name), part = new File(d, name + ".part");
+        File d = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), folder), done = new File(d, name), part = new File(d, name + ".part");
         if (!d.isDirectory() && !d.mkdirs()) throw new IOException("no folder " + d);
         String[] path = {done.getPath()}, type = {film ? "video/mp4" : "image/jpeg"};
         if (done.length() == size) {

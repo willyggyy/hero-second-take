@@ -19,12 +19,12 @@ from camshell import LAMPS, Shell
 CUBES = {f"z:\\a5s_cc_3d_color_0_{kind}_{i}.bin": bytes([first + i]) * look.CUBE for kind, first in (("still", 0x10), ("hiiso", 0x20)) for i in range(5)}
 
 
-OWN_NOTES = {0xC07BE2E8, 0xC07BE2FC}      # written by the camera itself whenever it reads its colours
+OWN_NOTES = {0xC07BE2E8, look.LOADED + 4, 0xC07BE2FC}      # written by the camera itself whenever it reads its colours
 
 
-def for_the_app(stock):
-    """what only the card brings: it listens for the app's looks (test_look.py), tells the battery level and sends a sharper live picture (test_view.py)"""
-    return {look.ENTRY, *look.LOADED} | {look.RECEIVER + 4 * i for i in range(len(look.RECEIVER_CODE))} | {look.BATTERY + 4 * i for i in range(4)} | set(view.numbers(stock, 1))
+def for_the_app():
+    """what only the card brings: it reads the colours once more to save them for the app, tells the battery level, and starts again when it hangs (test_look.py, test_view.py)"""
+    return {look.LOADED} | {look.BATTERY + 4 * i for i in range(4)} | {look.HANG}
 
 
 def shell(stock, files):
@@ -92,9 +92,14 @@ class Flash(unittest.TestCase):
         for p in self.changes:
             self.assertGreaterEqual(p.addr, 0xC0600000, p.note)
 
-    def test_secondary_streams_keep_their_bitrate(self):
+    def test_what_keeps_its_bitrate(self):
+        """the small streams, and 240 pictures a second: with more the coder does not keep up and the camera hangs"""
         a, b = P.Image(self.stock.b), P.apply(P.Image(self.stock.b), self.changes)
-        for mode in (*range(15, 19), *range(44, 54)):
+        named = lambda *rate: [k for k, v in P.VIDEO_MODES.items() if v.endswith(rate)]
+        self.assertEqual((named("p240"), named("p100", "p120")), (list(P.BITRATE_KEPT), list(P.BITRATE_PROTUNE)))
+        for mode in P.BITRATE_PROTUNE:
+            self.assertEqual({b.f32(P.bitrate_addr(mode, slot)) for slot in ("normal", "protune")}, {a.f32(P.bitrate_addr(mode, "protune"))})
+        for mode in (*range(15, 19), *range(44, 54), *P.BITRATE_KEPT):
             at = P.BITRATE + 0x40 * mode
             self.assertEqual(a.bytes(at, 0x40), b.bytes(at, 0x40))
 
@@ -122,7 +127,7 @@ class Card(unittest.TestCase):
         new = P.apply(P.Image(self.stock.b), self.changes)
         self.sh.cpu.ww(0xC0616870, self.stock.bytes(0xC0616870, 4)[0])
         diff = [a for a in image_differences(self.sh, bytes(new.b)) if not self.shell_state(a)]
-        self.assertEqual({a & ~3 for a in diff} - for_the_app(self.stock) - OWN_NOTES, set())
+        self.assertEqual({a & ~3 for a in diff} - for_the_app() - OWN_NOTES, set())
 
     @staticmethod
     def shell_state(a):
@@ -174,7 +179,8 @@ class CardAllOptions(Card):
         cmds = commands(self.sh)
         tail = cmds[len(cmds) - cmds[::-1].index("t app led red_back on 200"):]
         self.assertEqual(tail, ["t ia2 -warp 1", "t app appmode photo", "sleep 2", "t ia2 -ae still_exp 400 128 0",
-                                "sleep 30", "t app button shutter PR", "sleep 90", "t app button shutter PR", "sleep 5", "t app button power P", "sleep 4", "t app button power R"])
+                                "sleep 30", "t app button shutter PR", "sleep 90", "t app button shutter PR", "sleep 5", "t app button power P", "sleep 4", "t app button power R",
+                                "sleep 30", "d:\\h3b\\good.ash", "sleep 0"])
 
 
 class RealCamera(unittest.TestCase):
@@ -266,21 +272,20 @@ class Profiles(unittest.TestCase):
     def test_wide(self): self.assertIn("t ia2 -warp 1", commands(self.run_profile("wide")))
 
     def test_plain(self):
-        """nothing is changed but what listens for the app and the battery level: the live picture stays as it was until the app has tried another"""
+        """nothing is changed but the battery level: colours and live picture stay as they are until another one is chosen in the app"""
         stock = build.stock_firmware()[1]
         diff = [a for a in image_differences(self.run_profile("plain"), bytes(stock.b)) if not Card.shell_state(a)]
-        self.assertEqual({a & ~3 for a in diff} - OWN_NOTES, for_the_app(stock) - set(view.numbers(stock, 1)))
+        self.assertEqual({a & ~3 for a in diff} - OWN_NOTES - {look.LOADED}, for_the_app() - {look.LOADED})
 
     def test_looks_do_not_interfere(self):
         """no profile changes a place that belongs to the app's looks"""
         files = build.card_files({}, {})
         places = lambda names: {int(x.split()[1], 16) & ~3 for n in names for x in files[n].decode().splitlines() if x.startswith("write")}
-        looks = places(["h3b/live.ash", "h3b/own.ash", "h3b/stock.ash"]) | {int(x.split()[2], 16) & ~3 for x in files["h3b/fine.txt"].decode().splitlines() if " write" in x}
-        views = [places([f"h3b/view{n}.ash"]) for n in range(3)]
-        self.assertEqual(views[0], views[1])
-        self.assertEqual(views[0], views[2])
-        others = places([n for n in files if n.endswith(".ash") and n.split("/")[-1] not in ("live.ash", "own.ash", "stock.ash", "view0.ash", "view1.ash", "view2.ash")])
-        self.assertGreater(min(len(looks), len(others), len(views[0])), 40)
+        looks = places(["h3b/live.ash", "h3b/own.ash"]) | {int(x.split()[2], 16) & ~3 for x in files["h3b/fine.txt"].decode().splitlines() if " write" in x}
+        views = [places([f"h3b/view{n}.ash"]) for n in range(6)]
+        self.assertEqual(views, [views[0]] * len(views))
+        others = places([n for n in files if n.endswith(".ash") and n.split("/")[-1] not in ("live.ash", "own.ash") and "/view" not in n])
+        self.assertGreater(min(len(looks), len(others), len(views[0])), 30)
         self.assertFalse(looks & others or looks & views[0] or others & views[0])
 
 

@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-VERSION, CODE = "1.2", 3
+VERSION, CODE = "1.7", 9
 LEAST, TARGET = 26, 34
 
 
@@ -40,7 +40,7 @@ def run(*a, **k):
     return r.stdout + r.stderr
 
 
-def build(out, check=False):
+def build(out, check=False, debug=False):
     java, bt, android = tools()
     exe = ".exe" if os.name == "nt" else ""
     with tempfile.TemporaryDirectory(prefix="hero3apk") as t:                 # not in the project: OneDrive locks files while it uploads them
@@ -53,7 +53,7 @@ def build(out, check=False):
         shutil.copy(HERE / "AndroidManifest.xml", t)
         aapt = bt / ("aapt2" + exe)
         run(aapt, "compile", "--dir", t / "res", "-o", t / "res.zip")
-        run(aapt, "link", "-o", t / "base.apk", "-I", android, "--manifest", t / "AndroidManifest.xml", "--java", t / "gen", "-A", t / "assets", "--min-sdk-version", LEAST, "--target-sdk-version", TARGET,
+        run(aapt, "link", "-o", t / "base.apk", "-I", android, "--manifest", t / "AndroidManifest.xml", "--java", t / "gen", "-A", t / "assets", "--min-sdk-version", LEAST, "--target-sdk-version", TARGET, *["--debug-mode"] * debug,
             "--version-code", CODE, "--version-name", VERSION, t / "res.zip")
         source = sorted((HERE / "src").rglob("*.java")) + sorted((t / "gen").rglob("*.java"))
         said = run(java / ("javac" + exe), "-J-Dfile.encoding=UTF-8", "-encoding", "UTF-8", "-Xlint:all,-options,-processing,-classfile", "-source", "8", "-target", "8", "-bootclasspath", android, "-cp", bt / "core-lambda-stubs.jar", "-d", t / "classes", *source)
@@ -77,7 +77,8 @@ def build(out, check=False):
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--check", action="store_true")
+    a.add_argument("--debug", action="store_true", help="lets a PC look into the app; not for other people")
     a.add_argument("--out", type=Path, default=ROOT / "HERO3.apk")
     o = a.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    build(o.out, o.check)
+    build(o.out, o.check, o.debug)
