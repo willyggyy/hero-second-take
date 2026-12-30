@@ -1,4 +1,6 @@
-# HERO3 Black 翻新
+# Hero: Second Take
+
+**舊 GoPro，再拍一次！** HERO3 Black 和 HERO+ LCD 的非官方翻新：畫質、濾鏡、防抖。
 
 **繁體中文** | [English](README.en.md)
 
@@ -29,9 +31,9 @@
 
 **這不是 GoPro 官方的東西**，和 GoPro, Inc. 沒有關係，GoPro 和 HERO 是他們的商標。使用風險自負，尤其是第 4 步的刷機。
 
-**下載：** 按[專案頁面](https://github.com/willyggyy/gopro_hero3_black_custom_firmware)上方的 Code → Download ZIP，解壓縮後照下面的步驟做。
+**下載：** 按[專案頁面](https://github.com/willyggyy/hero-second-take)上方的 Code → Download ZIP，解壓縮後照下面的步驟做。
 
-**幫忙測試：** 你也有 HERO3 Black 的話，最需要的就是上面「還沒試過」的那些。結果請寫到 [Issues](https://github.com/willyggyy/gopro_hero3_black_custom_firmware/issues)，附上錄影模式、光線，和卡片裡的 `h3b/log.txt`。
+**幫忙測試：** 你也有 HERO3 Black 的話，最需要的就是上面「還沒試過」的那些。結果請寫到 [Issues](https://github.com/willyggyy/hero-second-take/issues)，附上錄影模式、光線，和卡片裡的 `h3b/log.txt`。
 
 ## 1. 先試記憶卡（不刷機，拿掉卡片就還原）
 
@@ -61,7 +63,7 @@
 
 ### Android
 
-1. 用手機下載 [HERO3.apk](https://github.com/willyggyy/gopro_hero3_black_custom_firmware/raw/main/HERO3.apk)，打開安裝。手機問能不能安裝不明來源的 App，選允許；Play 安全防護說不認識這個開發者，選仍要安裝。
+1. 用手機下載 [HERO3.apk](https://github.com/willyggyy/hero-second-take/raw/main/HERO3.apk)，打開安裝。手機問能不能安裝不明來源的 App，選允許；Play 安全防護說不認識這個開發者，選仍要安裝。
 2. 打開相機，按一下側邊的 Wi-Fi 鍵，正面的藍燈會閃。
 3. 打開 App，按「找相機」，在跳出的視窗選 GoPro 開頭的網路（沒改過名稱的是 `GOPRO-BP…`）。只有第一次要選。
 

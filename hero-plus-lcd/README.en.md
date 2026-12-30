@@ -45,7 +45,7 @@ This is footage that version 4 corrected inside the camera while recording (1080
 
 ## Stabilisation only
 
-Download the whole project (Code → Download ZIP on the [project page](https://github.com/willyggyy/gopro_hero3_black_custom_firmware)). Copy the three files in `hero-plus-lcd/stabiliser-card/card/` to the top level of the memory card, put it back and switch the camera on.
+Download the whole project (Code → Download ZIP on the [project page](https://github.com/willyggyy/hero-second-take)). Copy the three files in `hero-plus-lcd/stabiliser-card/card/` to the top level of the memory card, put it back and switch the camera on.
 
 Then record as usual; every clip is stabilised. Without the new menu there is no switch: to turn it off, delete the three files.
 
@@ -95,7 +95,7 @@ Switch the camera off and delete `autoexec.ash`, `stab1.bin`, `stab2.bin`, `menu
 
 ## Reporting problems
 
-Write to [Issues](https://github.com/willyggyy/gopro_hero3_black_custom_firmware/issues) with the video mode and, if they are on the card, `stab?.log`, `dsp1.log` and `dsp2.log`. **`stab?.log` contains one very small black and white picture taken while recording, in which the outline of the scene can be seen.** Leave it out if you do not want that public. The logs are rewritten at every start, so copy them to a computer first.
+Write to [Issues](https://github.com/willyggyy/hero-second-take/issues) with the video mode and, if they are on the card, `stab?.log`, `dsp1.log` and `dsp2.log`. **`stab?.log` contains one very small black and white picture taken while recording, in which the outline of the scene can be seen.** Leave it out if you do not want that public. The logs are rewritten at every start, so copy them to a computer first.
 
 ## Development
 

@@ -45,7 +45,7 @@
 
 ## 只要防抖
 
-下載整個專案（[專案頁面](https://github.com/willyggyy/gopro_hero3_black_custom_firmware)的 Code → Download ZIP），把 `hero-plus-lcd/stabiliser-card/card/` 裡的三個檔案複製到記憶卡最外層，插回相機開機。
+下載整個專案（[專案頁面](https://github.com/willyggyy/hero-second-take)的 Code → Download ZIP），把 `hero-plus-lcd/stabiliser-card/card/` 裡的三個檔案複製到記憶卡最外層，插回相機開機。
 
 照平常錄影就好，每一段都會防抖。沒有新選單時不能從相機關掉，要關就刪掉那三個檔案。
 
@@ -95,7 +95,7 @@
 
 ## 回報問題
 
-結果請寫到 [Issues](https://github.com/willyggyy/gopro_hero3_black_custom_firmware/issues)，附上影片模式和卡片上的 `stab?.log`、`dsp1.log`、`dsp2.log`（有的話）。**`stab?.log` 裡有一張很小的黑白畫面，是錄影時拍到的，會看得出場景輪廓。** 不想公開就不要附。紀錄每次開機都會重寫，出問題後先存到電腦。
+結果請寫到 [Issues](https://github.com/willyggyy/hero-second-take/issues)，附上影片模式和卡片上的 `stab?.log`、`dsp1.log`、`dsp2.log`（有的話）。**`stab?.log` 裡有一張很小的黑白畫面，是錄影時拍到的，會看得出場景輪廓。** 不想公開就不要附。紀錄每次開機都會重寫，出問題後先存到電腦。
 
 ## 參與開發
 

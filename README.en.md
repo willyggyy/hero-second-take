@@ -1,4 +1,6 @@
-# HERO3 Black renewed
+# Hero: Second Take
+
+**Old GoPros, take two!** Unofficial upgrades for the HERO3 Black and HERO+ LCD: picture quality, filters, stabilisation.
 
 [繁體中文](README.md) | **English**
 
@@ -31,9 +33,9 @@ Version 1.6 of the app and card was tested with a real camera and phone (2026-12
 
 **This is not made by GoPro** and has no connection to GoPro, Inc.; GoPro and HERO are their trademarks. Use it at your own risk, above all the flashing in step 4.
 
-**Download:** press Code → Download ZIP at the top of the [project page](https://github.com/willyggyy/gopro_hero3_black_custom_firmware), unpack it and follow the steps below.
+**Download:** press Code → Download ZIP at the top of the [project page](https://github.com/willyggyy/hero-second-take), unpack it and follow the steps below.
 
-**Help testing:** if you have a HERO3 Black too, the items under "Not tried yet" are what is needed most. Please write to [Issues](https://github.com/willyggyy/gopro_hero3_black_custom_firmware/issues) with the recording mode, the light, and `h3b/log.txt` from the card.
+**Help testing:** if you have a HERO3 Black too, the items under "Not tried yet" are what is needed most. Please write to [Issues](https://github.com/willyggyy/hero-second-take/issues) with the recording mode, the light, and `h3b/log.txt` from the card.
 
 ## 1. Try the memory card first (no flashing, take the card out to undo)
 
@@ -63,7 +65,7 @@ What the default profile (標準防抖, standard stabilisation) does:
 
 ### Android
 
-1. Download [HERO3.apk](https://github.com/willyggyy/gopro_hero3_black_custom_firmware/raw/main/HERO3.apk) with your phone, open it and install. If the phone asks about apps from unknown sources, allow it; if Play Protect does not know the developer, choose to install anyway.
+1. Download [HERO3.apk](https://github.com/willyggyy/hero-second-take/raw/main/HERO3.apk) with your phone, open it and install. If the phone asks about apps from unknown sources, allow it; if Play Protect does not know the developer, choose to install anyway.
 2. Switch the camera on and press the Wi-Fi button on its side once. The blue light on the front flashes.
 3. Open the app, press 找相機 (find camera) and choose the network that starts with GoPro in the window that opens (`GOPRO-BP…` if it was never renamed). You only choose the first time.
 
